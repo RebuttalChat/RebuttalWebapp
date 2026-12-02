@@ -1,7 +1,7 @@
 // Instance of types.ts RebuttalClient
 import { handle_message } from './protocol';
 import { create_sender } from './sender';
-import { ServerState, type RebuttalClientInternal, type RebuttalApp, FullscreenType, type ContextMenuItem, type ClientCredentials } from './types';
+import { ServerState, type RebuttalClientInternal, type RebuttalApp, FullscreenType, type ContextMenuItem, type ClientCredentials, type ConnUUID, MediaContentRole } from './types';
 import client_template from '../templates/client.html';
 import client_template_text_segment from '../templates/client-text-segment.html';
 import client_template_text_message from '../templates/client-text-message.html';
@@ -12,7 +12,8 @@ import client_template_user_selector from '../templates/client-user-selector.htm
 import app_template_server_icon from '../templates/app_server_icon.html';
 import { drawBokehEffect, load } from '@tensorflow-models/body-pix';
 import * as tf from '@tensorflow/tfjs';
-import { type ConnUUID, type RoomUUID, type UserUUID, type v1_shared_message_real, type v1_shared_room, type v1_shared_user } from '../../protocol/v1/shared';
+import { type RoomUUID, type UserUUID, type v1_shared_message_real, type v1_shared_room, type v1_shared_user } from 'rebuttal-protocol/iface/v1/shared.iface';
+import { stamp_video_content_by_mid } from './sdp_content';
 
 console.log('Using TensorFlow backend: ', tf.getBackend());
 export function create_client(connection_id: ConnUUID, app: RebuttalApp, hostname: URL, credentials: ClientCredentials) {
@@ -120,6 +121,11 @@ export function create_client(connection_id: ConnUUID, app: RebuttalApp, hostnam
         autoconnect: credentials.autoconnect,
         invite: credentials.invite,
         skip_scroll_calc: false,
+        pending_calls: new Set<UserUUID>(),
+        pending_candidates: new Map(),
+        remote_video_roles: new Map(),
+        local_video_transceivers: new Map(),
+        remote_device_state: new Map(),
         el: {
             load_more_text,
             room_list,
@@ -436,20 +442,34 @@ export function create_client(connection_id: ConnUUID, app: RebuttalApp, hostnam
         populateStreamsInVoiceRoom: function (): void {
             throw new Error('Function not implemented.');
         },
-        replaceAllPeerMedia: function (): void {
+        async replaceAllPeerMedia(): Promise<void> {
             const vr = this.getCurrentVoiceRoom();
             if (vr != null) {
+                const promises: Promise<void>[] = [];
                 for (const user of vr.userlist) {
-                    this.replacePeerMedia(user.id);
+                    promises.push(this.replacePeerMedia(user.id));
                 }
+                await Promise.all(promises);
             }
             this.populateRoom();
         },
-        replacePeerMedia: function (user: UserUUID): void {
+
+        async replacePeerMedia(user: UserUUID, in_answer = false): Promise<void> {
             const pc = this.peer_connection.get(user);
             if (!pc) {
-                console.log("Not replacing peer media : no PC")
                 return;
+            }
+            const is_polite = Boolean(this.user_uuid && this.user_uuid < user);
+            const was_ready = pc.remoteDescription != null;
+            const slots = this.local_video_transceivers.get(user) ?? {};
+            this.local_video_transceivers.set(user, slots);
+            const remote_roles = this.remote_video_roles.get(user);
+
+            for (const tr of pc.getTransceivers()) {
+                if (!tr.mid) continue;
+                const r = remote_roles?.get(tr.mid);
+                if (r === "main" && !slots.main) slots.main = tr;
+                if (r === "slides" && !slots.slides) slots.slides = tr;
             }
 
             const blur_canvas = <HTMLCanvasElement>document.getElementById('blurcanvas');
@@ -457,67 +477,93 @@ export function create_client(connection_id: ConnUUID, app: RebuttalApp, hostnam
             const local_filtered_stream = this.getApp().getLocalFilteredStream();
             const local_live_stream = this.getApp().getLocalLiveStream();
 
-
-            const expected_stream = (local_webcam ? 2 : 0) + (local_live_stream ? 1 : 0);
-            // Cull streams if needed
-            // Remove past two tracks
-            const senders = pc.getSenders();
-            for (let idx = expected_stream; idx < senders.length; idx++) {
-                pc.removeTrack(senders[idx]);
+            let audio_track: MediaStreamTrack | null = null;
+            if (this.getApp().hasMic() && this.getApp().getSettings().getDetectTalking() && local_filtered_stream && local_filtered_stream.getAudioTracks().length > 0) {
+                audio_track = local_filtered_stream.getAudioTracks()[0];
+            } else if (this.getApp().hasMic() && local_webcam && local_webcam.getAudioTracks().length > 0) {
+                audio_track = local_webcam.getAudioTracks()[0];
             }
-            if (local_webcam) {
-                // Add one Video stream
-                let video_track: MediaStreamTrack | null = null
-                if (this.getApp().getSettings().getBlurUser() && blur_canvas) {
-                    video_track = blur_canvas.captureStream().getVideoTracks()[0];
-                } else if (local_webcam.getVideoTracks().length > 0) {
-                    video_track = local_webcam.getVideoTracks()[0];
-                } else {
-                    throw new Error("No video stream available, somehow");
-                }
-                if (senders.length < 1) {
-                    pc.addTrack(video_track, local_webcam);
-                } else {
-                    senders[0].replaceTrack(video_track).catch(() => { console.log("Unable to replace webcam video stream") });
-                }
-
-                // Add one Audio stream
-                let audio_track: MediaStreamTrack | null = null;
-                if (this.getApp().getSettings().getDetectTalking() && local_filtered_stream && local_filtered_stream.getAudioTracks().length > 0) {
-                    audio_track = local_filtered_stream.getAudioTracks()[0];
-                } else if (local_webcam.getAudioTracks().length > 0) {
-                    audio_track = local_webcam.getAudioTracks()[0]
-                } else {
-                    throw new Error("No audio stream available, somehow");
-                }
-                if (senders.length < 2) {
-                    pc.addTrack(audio_track, local_webcam);
-                } else {
-                    senders[1].replaceTrack(audio_track).catch(() => { console.log("Unable to replace webcam audio stream") });
-                }
+            const audio_tr = pc.getTransceivers().find((t) => t.receiver.track?.kind === "audio" || t.sender.track?.kind === "audio");
+            if (audio_tr) {
+                audio_tr.direction = "sendrecv";
+                await audio_tr.sender.replaceTrack(audio_track).catch(() => { });
             }
-            if (local_live_stream) {
-                // Add one Video Stream
-                let video_track: MediaStreamTrack | null = null;
-                if (local_live_stream && this.isWatchingMe(user)) {
-                    video_track = local_live_stream.getVideoTracks()[0];
-                } else {
-                    const white_noise_stream = this.getApp().getWhiteNoise();
-                    if (white_noise_stream) {
-                        video_track = white_noise_stream.getTracks()[0];
+
+            const sync_video_role = async (role: MediaContentRole, track: MediaStreamTrack | null) => {
+                let tr = slots[role];
+                const want_send = track != null;
+
+                if (want_send) {
+                    if (tr && tr.direction !== "stopped") {
+                        await tr.sender.replaceTrack(track).catch(() => { });
+                        if (tr.direction !== "sendrecv") {
+                            tr.direction = "sendrecv";
+                            if (is_polite && was_ready && !in_answer) {
+                                this.send.video({ renegotiate: role }, user);
+                            }
+                        }
+                    } else if (!is_polite) {
+                        tr = pc.addTransceiver(track, { direction: "sendrecv" });
+                        slots[role] = tr;
+                    } else if (was_ready && !in_answer) {
+                        this.send.video({ renegotiate: role }, user);
+                    }
+
+                    if (role === "slides" && tr) {
+                        const sender = tr.sender;
+                        setTimeout(() => {
+                            void sender.getStats().then((stats) => {
+                                stats.forEach((report: Record<string, unknown>) => {
+                                    if (report.type === "outbound-rtp") {
+                                        console.log("[slides-ts] outbound-rtp:", {
+                                            framesEncoded: report.framesEncoded,
+                                            keyFramesEncoded: report.keyFramesEncoded,
+                                            bytesSent: report.bytesSent,
+                                            frameWidth: report.frameWidth,
+                                            frameHeight: report.frameHeight,
+                                        });
+                                    }
+                                });
+                            });
+                        }, 1500);
+                    }
+                } else if (tr && tr.direction !== "stopped") {
+                    const had_track = tr.sender.track != null;
+                    if (had_track) {
+                        await tr.sender.replaceTrack(null).catch(() => { });
+                    }
+                    const remote_sending = tr.direction === "sendrecv" || tr.direction === "recvonly"
+                        || tr.currentDirection === "sendrecv" || tr.currentDirection === "recvonly";
+                    const next_dir: RTCRtpTransceiverDirection = remote_sending ? "sendrecv" : "inactive";
+                    if (tr.direction !== next_dir) {
+                        tr.direction = next_dir;
+                        if (is_polite && was_ready && !in_answer) {
+                            this.send.video({ renegotiate: role }, user);
+                        }
                     }
                 }
-                if (video_track == null) {
-                    throw new Error("Got a null livestream");
-                }
-                if (senders.length < 1) {
-                    pc.addTrack(video_track, local_live_stream);
-                } else {
-                    senders[2].replaceTrack(video_track).catch(() => { console.log("Unable to replace webcam video stream") });
-                }
+            };
+
+            let webcam_track: MediaStreamTrack | null = null;
+            if (this.getApp().hasWebcam() && local_webcam && this.getApp().getSettings().getBlurUser() && blur_canvas) {
+                webcam_track = blur_canvas.captureStream().getVideoTracks()[0] ?? null;
+            } else if (this.getApp().hasWebcam() && local_webcam && local_webcam.getVideoTracks().length > 0) {
+                webcam_track = local_webcam.getVideoTracks()[0];
+            }
+            if (was_ready || !is_polite) {
+                await sync_video_role("main", was_ready ? webcam_track : null);
+            }
+
+            let live_track: MediaStreamTrack | null = null;
+            if (this.getApp().hasLiveStream() && local_live_stream && local_live_stream.getVideoTracks().length > 0 && this.isWatchingMe(user)) {
+                live_track = local_live_stream.getVideoTracks()[0];
+            }
+            if (was_ready || !is_polite) {
+                await sync_video_role("slides", was_ready ? live_track : null);
             }
         },
         cleanupStream: function (userid: UserUUID) {
+            this.pending_calls.delete(userid);
             const pc = this.peer_connection.get(userid);
             if (pc) {
                 pc.close();
@@ -536,15 +582,18 @@ export function create_client(connection_id: ConnUUID, app: RebuttalApp, hostnam
         isWatchingMe(userid: UserUUID): boolean {
             return this.watching_me.includes(userid);
         },
-        setWatchingMe(userid, watching) {
+        setWatchingMe(userid: UserUUID, watching: boolean) {
             if (watching) {
-                this.watching_me.push(userid);
+                if (!this.watching_me.includes(userid)) {
+                    this.watching_me.push(userid);
+                }
             } else {
-                this.watching_me = this.watching_me.filter(item => item != userid);
+                this.watching_me = this.watching_me.filter((item) => item != userid);
             }
+            return this.replacePeerMedia(userid);
         },
         setWatching: function (user: UserUUID, watching: boolean) {
-            if ((user in this.i_am_watching) == watching) {
+            if (this.i_am_watching.includes(user) === watching) {
                 return;
             }
             if (watching) {
@@ -848,147 +897,224 @@ export function create_client(connection_id: ConnUUID, app: RebuttalApp, hostnam
             const stream = this.webcam_streams.get(userid);
             return stream ? stream : null;
         },
-        populateRoomVideo(user: v1_shared_user) {
-            const user_video = this.get_or_reconstitute(this.connection_id + "-video-pair-" + user.id, client_template_video, { userid: user.id, avatar: user.avatar ? user.avatar : "", uservolume: "1.0" });
-            this.el.voice_view.appendChild(user_video);
-            // eslint-disable-next-line @typescript-eslint/no-unused-vars
-            const video_pair = <HTMLDivElement>user_video.getElementsByClassName("videopair")[0];
+        populateRoomVideo(room_user: v1_shared_user) {
+            const user = this.getUserByUUID(room_user.id) ?? room_user;
+            const avatar_url = user.avatar
+                ? user.avatar
+                : 'img/' + this.getApp().getSettings().getTheme() + '/avatar.svg';
 
-            // eslint-disable-next-line @typescript-eslint/no-unused-vars
-            const webcam_div = <HTMLDivElement>user_video.getElementsByClassName("videodiv")[0];
+            const user_video = this.get_or_reconstitute(
+                this.connection_id + "-video-pair-" + user.id,
+                client_template_video,
+                { userid: user.id, avatar: avatar_url, uservolume: "1.0" }
+            );
+            this.el.voice_view.appendChild(user_video);
+
             const webcam_video = <HTMLVideoElement>user_video.getElementsByClassName('videovideo')[0];
-            // eslint-disable-next-line @typescript-eslint/no-unused-vars
-            const webcam_no_video = <HTMLImageElement>user_video.getElementsByClassName('videonovideo')[0];
-            // eslint-disable-next-line @typescript-eslint/no-unused-vars
-            const webcam_no_audio = <HTMLImageElement>user_video.getElementsByClassName('videonoaudio')[0];
             const webcam_no_conn = <HTMLImageElement>user_video.getElementsByClassName("videonoconn")[0];
+            const webcam_info = <HTMLDivElement>user_video.getElementsByClassName("videouserinfo")[0];
+            const webcam_avatar = <HTMLImageElement>webcam_info.getElementsByClassName("videoavatar")[0];
+            const webcam_name = <HTMLSpanElement>webcam_info.getElementsByClassName("videoname")[0];
+            const webcam_label = <HTMLDivElement>user_video.getElementsByClassName("videonamelabel")[0];
 
             const livestream_container = <HTMLDivElement>user_video.getElementsByClassName("livediv")[0];
             const livestream_video = <HTMLVideoElement>user_video.getElementsByClassName("livestreamvideo")[0];
             const livestream_message = <HTMLDivElement>user_video.getElementsByClassName("livestreamavailable")[0];
-            // if (user.livestate) {
-            livestream_container.style.display = '';
-            if (this.amIWatching(user.id)) {
+            const live_avatar = <HTMLImageElement>livestream_message.getElementsByClassName("videoavatar")[0];
+            const live_title = <HTMLSpanElement>livestream_message.getElementsByClassName("videoname")[0];
+            const live_label = <HTMLDivElement>user_video.getElementsByClassName("videonamelabel")[1];
 
-                const live_stream_media = this.getLiveStream(user.id);
-                livestream_video.srcObject = live_stream_media;
+            const is_me = user.id === this.getUserUUID();
+            const is_live = is_me ? this.getApp().hasLiveStream() : user.livestate;
 
-                livestream_container.oncontextmenu = (e) => {
-                    e.preventDefault();
-                    const list = this.populate_context_menu('livestream', user.id);
+            webcam_avatar.src = avatar_url;
+            webcam_name.textContent = user.name;
+            webcam_label.textContent = user.name;
 
-                    list.push(
-                        {
-                            text: 'Stop watching',
-                            callback: () => {
-                                console.log("Stop watching " + user.id);
-                                this.setWatching(user.id, false);
-                            },
-                            class: 'contextstopstream'
-                        });
-                    list.push(
-                        {
+            if (is_live) {
+                const stream_title = user.livelabel
+                    ? `${user.name} — ${user.livelabel}`
+                    : `${user.name} — Screen Share`;
+
+                live_avatar.src = avatar_url;
+                live_title.textContent = stream_title;
+                live_label.textContent = stream_title;
+                livestream_container.style.display = '';
+
+                if (is_me || this.amIWatching(user.id)) {
+                    const live_stream_media = this.getLiveStream(user.id);
+                    if (is_me) {
+                        livestream_video.muted = true;
+                    }
+                    if (livestream_video.srcObject !== live_stream_media) {
+                        livestream_video.srcObject = live_stream_media;
+                    }
+                    if (live_stream_media) {
+                        void livestream_video.play().catch(() => { });
+                    }
+
+                    livestream_container.oncontextmenu = (e) => {
+                        e.preventDefault();
+                        const list = this.populate_context_menu('livestream', user.id);
+                        if (!is_me) {
+                            list.push({
+                                text: 'Stop watching',
+                                callback: () => {
+                                    console.log("Stop watching " + user.id);
+                                    this.setWatching(user.id, false);
+                                },
+                                class: 'contextstopstream'
+                            });
+                        }
+                        list.push({
                             text: 'Fullscreen',
                             callback: () => {
                                 this.getApp().setFullscreenElement(livestream_video, { userid: user.id, type: FullscreenType.LIVESTREAM });
                             },
                             class: 'contextfullscreen'
-                        }
-                    )
-                    this.getApp().show_context_menu(list, e);
-                }
-                livestream_message.style.display = 'none';
-                livestream_video.style.display = '';
-            } else {
-                livestream_message.textContent = user.name + " is streaming " + user.livelabel;
+                        });
+                        this.getApp().show_context_menu(list, e);
+                    };
 
-                livestream_container.oncontextmenu = (e) => {
-                    e.preventDefault();
-                    const list = this.populate_context_menu('livestream', user.id);
-
-                    list.push(
-                        {
+                    livestream_container.onclick = null;
+                    livestream_message.style.display = 'none';
+                    livestream_video.style.display = '';
+                    live_label.style.display = '';
+                } else {
+                    livestream_container.oncontextmenu = (e) => {
+                        e.preventDefault();
+                        const list = this.populate_context_menu('livestream', user.id);
+                        list.push({
                             text: 'Watch',
                             callback: () => {
                                 this.setWatching(user.id, true);
                             },
                             class: 'contextstartstream'
                         });
-                    this.getApp().show_context_menu(list, e);
-                }
+                        this.getApp().show_context_menu(list, e);
+                    };
 
-                livestream_container.onclick = () => {
-                    this.setWatching(user.id, true);
-                }
+                    livestream_container.onclick = () => {
+                        this.setWatching(user.id, true);
+                    };
 
-                livestream_message.style.display = '';
+                    livestream_message.style.display = '';
+                    livestream_video.style.display = 'none';
+                    live_label.style.display = 'none';
+                }
+            } else {
+                livestream_container.style.display = 'none';
+                livestream_container.onclick = null;
+                livestream_container.oncontextmenu = null;
+                livestream_video.srcObject = null;
                 livestream_video.style.display = 'none';
+                livestream_message.style.display = 'none';
+                live_label.style.display = 'none';
             }
-            //} else {
-            //    livestream_container.style.display = 'none';
-            //}
 
-            // If Me
-            if (user.id === this.getUserUUID()) {
+            const show_webcam = is_me
+                ? this.getApp().hasWebcam()
+                : (this.remote_device_state.get(user.id)?.video ?? false);
+
+            const stream = this.getWebcamStream(user.id);
+
+            if (is_me) {
                 const canvas = <HTMLCanvasElement>document.getElementById(this.connection_id + "-blur-" + user.id);
                 if (canvas == null) {
                     throw new Error("No canvas for user");
                 }
 
                 webcam_video.muted = true;
+                webcam_video.classList.add('selfie');
                 webcam_no_conn.style.display = 'none';
-                const stream = this.getWebcamStream(user.id);
-                console.log("Setting webcam stream " + user.id + (stream ? " with a stream" : " without a stream"));
-                webcam_video.srcObject = stream;
 
                 if (this.getApp().getSettings().getWebcamFlip()) {
                     webcam_video.style.transform = 'rotateY(180deg)';
-                    canvas.style.transform = 'rotateY(180deg);';
+                    canvas.style.transform = 'rotateY(180deg)';
+                } else {
+                    webcam_video.style.transform = '';
+                    canvas.style.transform = '';
                 }
-                if (this.getApp().getSettings().getBlurUser()) {
-                    webcam_video.hidden = true;
-                    canvas.hidden = false;
-                    webcam_video.onloadeddata = () => {
-                        console.log("Attach onload for bodypix");
-                        load({
-                            architecture: 'MobileNetV1',
-                            multiplier: 0.75,
-                            outputStride: 16,
-                            quantBytes: 4,
-                        })
-                            .then(net => this.performBodyPix(net, canvas, webcam_video))
-                            .catch(err => console.log(err));
 
+                if (show_webcam) {
+                    if (webcam_video.srcObject !== stream) {
+                        webcam_video.srcObject = stream;
+                    }
+                    if (stream) {
+                        void webcam_video.play().catch(() => { });
+                    }
+                    webcam_info.style.display = 'none';
+                    webcam_label.style.display = '';
+
+                    if (this.getApp().getSettings().getBlurUser()) {
+                        webcam_video.hidden = true;
+                        canvas.hidden = false;
+                        webcam_video.onloadeddata = () => {
+                            console.log("Attach onload for bodypix");
+                            load({
+                                architecture: 'MobileNetV1',
+                                multiplier: 0.75,
+                                outputStride: 16,
+                                quantBytes: 4,
+                            })
+                                .then(net => this.performBodyPix(net, canvas, webcam_video))
+                                .catch(err => console.log(err));
+                        };
+                    } else {
+                        webcam_video.hidden = false;
+                        canvas.hidden = true;
                     }
                 } else {
-                    webcam_video.muted = true;
-                    webcam_video.classList.add('selfie');
-
-                    webcam_video.hidden = false;
+                    webcam_video.srcObject = null;
+                    webcam_video.hidden = true;
                     canvas.hidden = true;
-
+                    webcam_info.style.display = '';
+                    webcam_label.style.display = 'none';
                 }
             } else {
-                const stream = this.getWebcamStream(user.id);
                 if (!stream) {
                     this.startCall(user.id);
                 }
-                webcam_video.srcObject = stream;
-            }
+                this.updateConnectionOverlay(user.id, this.getPeerConnection(user.id));
 
-        },
-        startCall(userid: UserUUID) {
-            console.log("Starting call");
-            if (this.user_uuid == null) {
-                throw new Error("Cannot start call without being connected");
+                if (webcam_video.srcObject !== stream) {
+                    webcam_video.srcObject = stream;
+                }
+
+                if (show_webcam) {
+                    if (stream) {
+                        void webcam_video.play().catch(() => { });
+                    }
+                    webcam_video.hidden = false;
+                    webcam_info.style.display = 'none';
+                    webcam_label.style.display = '';
+                } else {
+                    webcam_video.hidden = true;
+                    webcam_info.style.display = '';
+                    webcam_label.style.display = 'none';
+                }
             }
-            if (this.peer_connection.has(userid)) {
-                console.log("Already in a call with this peer");
+        },
+        updateConnectionOverlay(userid: UserUUID, pc?: RTCPeerConnection) {
+            const vc = document.getElementById(this.connection_id + "-noconn-" + userid);
+            if (!vc) return;
+            const connected = pc != null && (
+                pc.connectionState === "connected"
+                || pc.iceConnectionState === "connected"
+                || pc.iceConnectionState === "completed"
+            );
+            vc.style.display = connected ? "none" : "block";
+        },
+
+        startCall(userid: UserUUID) {
+            if (this.user_uuid == null || this.peer_connection.has(userid)) {
                 return;
             }
-            console.log("Creating a peer");
-            this.createPeerConnection(userid);
+            if (this.user_uuid > userid) {
+                this.createPeerConnection(userid);
+            }
         },
+
         getPeerConnection(userid: UserUUID): RTCPeerConnection | undefined {
             return this.peer_connection.get(userid);
         },
@@ -1011,11 +1137,12 @@ export function create_client(connection_id: ConnUUID, app: RebuttalApp, hostnam
                     }
                 ]
             });
+            this.local_video_transceivers.set(userid, {});
 
             pc.onicecandidate = (event) => {
                 console.log("onicecandidate");
-                if (event.candidate) {
-                    this.send.video(event.candidate, userid);
+                if (event.candidate && event.candidate.candidate) {
+                    this.send.video(event.candidate.toJSON(), userid);
                 }
             };
             pc.ontrack = (event) => {
@@ -1023,85 +1150,198 @@ export function create_client(connection_id: ConnUUID, app: RebuttalApp, hostnam
                 const ele = <HTMLVideoElement>document.getElementById(connection_id + '-video-' + userid);
                 const ele2 = <HTMLVideoElement>document.getElementById(connection_id + '-live-' + userid);
 
-                if (event.streams.length > 0 && ele) {
-                    const stream = event.streams[0];
-                    this.webcam_streams.set(userid, stream);
-                    ele.srcObject = stream;
-                }
-
-                if (event.streams.length > 1 && ele2) {
-                    const stream = event.streams[1];
-                    this.live_streams.set(userid, stream);
-                    ele2.srcObject = stream;
-                }
-            };
-            pc.oniceconnectionstatechange = () => {
-                console.log("oniceconnectionstatechange");
-                const pc = this.peer_connection.get(userid);
-                if (pc == undefined) {
+                if (event.track.kind === 'audio') {
+                    let webcam_stream = this.webcam_streams.get(userid);
+                    if (!webcam_stream) {
+                        webcam_stream = new MediaStream();
+                        this.webcam_streams.set(userid, webcam_stream);
+                    }
+                    if (!webcam_stream.getAudioTracks().includes(event.track)) {
+                        webcam_stream.addTrack(event.track);
+                    }
+                    if (ele && ele.srcObject !== webcam_stream) {
+                        ele.srcObject = webcam_stream;
+                    }
                     return;
                 }
-                if (pc.iceConnectionState === 'failed') {
-                    throw new Error("ICE CONNECTION FAIL");
-                    //restartStream(userid);
-                } else if (pc.iceConnectionState == 'connected') {
-                    console.log("ICE Connected to " + userid);
+
+                if (event.track.kind === 'video') {
+                    const mid = event.transceiver?.mid ?? "";
+                    const role = this.remote_video_roles.get(userid)?.get(mid) ?? "main";
+
+                    if (role === "slides") {
+                        const live_stream = new MediaStream([event.track]);
+                        this.live_streams.set(userid, live_stream);
+                        if (ele2) {
+                            ele2.srcObject = live_stream;
+                        }
+                    } else {
+                        let webcam_stream = this.webcam_streams.get(userid);
+                        if (!webcam_stream) {
+                            webcam_stream = new MediaStream();
+                            this.webcam_streams.set(userid, webcam_stream);
+                        }
+                        for (const old of webcam_stream.getVideoTracks()) {
+                            webcam_stream.removeTrack(old);
+                        }
+                        webcam_stream.addTrack(event.track);
+                        if (ele) {
+                            ele.srcObject = webcam_stream;
+                        }
+                    }
+                    this.populateRoom();
                 }
             };
+
+            pc.oniceconnectionstatechange = () => {
+                console.log("oniceconnectionstatechange");
+                const current = this.peer_connection.get(userid);
+                if (!current) return;
+                if (current.iceConnectionState === 'failed') {
+                    this.restartStream(userid);
+                } else if (current.iceConnectionState === 'connected' || current.iceConnectionState === 'completed') {
+                    void this.replacePeerMedia(userid);
+                }
+                this.updateConnectionOverlay(userid, current);
+
+            };
+
             pc.onconnectionstatechange = () => {
                 console.log("onconnectionstatechange");
                 if (pc.connectionState === 'failed') {
-                    this.restartStream(userid)
+                    this.restartStream(userid);
                 }
-                if (pc.connectionState === 'connected') {
-                    const vc = document.getElementById("noconn-" + userid);
-                    if (vc) {
-                        vc.style.display = 'none';
-                    }
-                } else {
-                    const vc = document.getElementById("noconn-" + userid);
-                    if (vc) {
-                        vc.style.display = 'block';
-                    }
-                }
-
+                this.updateConnectionOverlay(userid, pc);
             };
+
             pc.onnegotiationneeded = () => {
-                if (pc.signalingState == "closed") {
+                if (pc.signalingState !== "stable") {
                     return;
                 }
                 console.log("onnegotiationneeded ");
+                if (this.user_uuid && this.user_uuid < userid) {
+                    return;
+                }
                 pc.createOffer()
-                    .then((offer) =>
-                        pc.setLocalDescription(offer)
-                    )
+                    .then((offer) => pc.setLocalDescription(offer))
                     .then(() => {
-                        if (pc.localDescription) {
-                            this.send.video(pc.localDescription, userid);
-                        } else {
-                            console.log("NULL local description");
-                        }
+                        if (!pc.localDescription?.sdp) return;
+                        const tagged_sdp = stamp_video_content_by_mid(
+                            pc.localDescription.sdp,
+                            this.get_local_video_roles_by_mid(userid, pc)
+                        );
+                        this.send.video({ type: "offer", sdp: tagged_sdp }, userid);
                     })
-                    .catch((e) => console.log("Failed to offer call " + e))
+                    .catch((e) => console.log("Failed to offer call " + e));
             };
 
-            console.log(pc);
             this.peer_connection.set(userid, pc);
 
-            this.replacePeerMedia(userid);
+            if (this.user_uuid > userid) {
+                pc.addTransceiver("audio", { direction: "sendrecv" });
+                void this.replacePeerMedia(userid);
+            }
+        },
+        get_local_video_roles_by_mid(userid: UserUUID, pc: RTCPeerConnection): Map<string, MediaContentRole> {
+            const roles = new Map<string, MediaContentRole>();
+            const slots = this.local_video_transceivers.get(userid);
+            const remote_roles = this.remote_video_roles.get(userid);
+
+            for (const tr of pc.getTransceivers()) {
+                const mid = tr.mid;
+                if (!mid) continue;
+                if (slots?.slides === tr) {
+                    roles.set(mid, "slides");
+                } else if (slots?.main === tr) {
+                    roles.set(mid, "main");
+                } else if (remote_roles?.has(mid)) {
+                    roles.set(mid, remote_roles.get(mid)!);
+                }
+            }
+            return roles;
+        },
+        async ensureImpoliteVideoTransceiver(userid: UserUUID, role: MediaContentRole, remote_requested: boolean) {
+            const pc = this.peer_connection.get(userid);
+            if (!pc || !this.user_uuid || this.user_uuid < userid) return;
+
+            const slots = this.local_video_transceivers.get(userid) ?? {};
+            this.local_video_transceivers.set(userid, slots);
+
+            let tr = slots[role];
+            if (role === "slides") {
+                console.log("[slides-ts] ensureImpoliteVideoTransceiver:", {
+                    user: userid.slice(0, 8),
+                    remote_requested,
+                    hasExistingTr: Boolean(tr),
+                    trState: tr ? { mid: tr.mid, direction: tr.direction, currentDirection: tr.currentDirection, senderTrack: tr.sender.track?.id ?? null } : null,
+                    hasLiveStream: this.getApp().hasLiveStream(),
+                    watchingMe: this.isWatchingMe(userid),
+                });
+            }
+
+            if (tr && tr.direction !== "stopped") {
+                const remote_active = remote_requested
+                    || tr.currentDirection === "sendrecv"
+                    || tr.currentDirection === "recvonly";
+                const local_active = tr.sender.track != null;
+                const next_dir: RTCRtpTransceiverDirection = (local_active || remote_active) ? "sendrecv" : "inactive";
+                if (tr.direction !== next_dir) {
+                    tr.direction = next_dir;
+                } else if (remote_requested && pc.signalingState === "stable") {
+                    pc.createOffer()
+                        .then((offer) => pc.setLocalDescription(offer))
+                        .then(() => {
+                            if (!pc.localDescription?.sdp) return;
+                            const tagged_sdp = stamp_video_content_by_mid(
+                                pc.localDescription.sdp,
+                                this.get_local_video_roles_by_mid(userid, pc)
+                            );
+                            this.send.video({ type: "offer", sdp: tagged_sdp }, userid);
+                        })
+                        .catch((e) => console.log("Renegotiation offer failed: " + e));
+                }
+                return;
+            }
+
+            const live_stream = this.getApp().getLocalLiveStream();
+            const initial_track = (role === "slides"
+                && this.getApp().hasLiveStream()
+                && live_stream
+                && this.isWatchingMe(userid))
+                ? (live_stream.getVideoTracks()[0] ?? null)
+                : null;
+
+            tr = initial_track
+                ? pc.addTransceiver(initial_track, { direction: "sendrecv" })
+                : pc.addTransceiver("video", { direction: "sendrecv" });
+            slots[role] = tr;
+
+            if (role === "slides") {
+                console.log("[slides-ts] created slides transceiver:", {
+                    user: userid.slice(0, 8),
+                    mid: tr.mid,
+                    direction: tr.direction,
+                    senderTrack: tr.sender.track ? { id: tr.sender.track.id, enabled: tr.sender.track.enabled, readyState: tr.sender.track.readyState } : null,
+                });
+            }
+
+            return this.replacePeerMedia(userid);
         },
         restartStream(userid: UserUUID) {
             this.cleanupStream(userid);// Have you tried turning it off and on again
-            this.send.video({ message: 'fuckoff' }, userid);
-            this.startCall(userid);
+            if (this.user_uuid && this.user_uuid > userid) {
+                this.createPeerConnection(userid);
+            }
         },
         updateDeviceState() {
             if (this.getCurrentVoiceRoom != null) {
                 this.send.chatdev(this.getApp().hasMic(), this.getApp().hasWebcam());
-                this.populateRoom();
+                void this.replaceAllPeerMedia();
             }
         },
         updateRemoteDeviceState(userid: UserUUID, has_video: boolean, has_audio: boolean) {
+            this.remote_device_state.set(userid, { audio: has_audio, video: has_video });
+
             const no_video_img = <HTMLImageElement>document.getElementById(this.connection_id + "-novideo-" + userid);
             if (no_video_img) {
                 no_video_img.style.display = has_video ? "none" : "flex";
@@ -1109,6 +1349,11 @@ export function create_client(connection_id: ConnUUID, app: RebuttalApp, hostnam
             const no_audio_img = <HTMLImageElement>document.getElementById(this.connection_id + "-noaudio-" + userid);
             if (no_audio_img) {
                 no_audio_img.style.display = has_audio ? "none" : "flex";
+            }
+
+            const user = this.getUserByUUID(userid);
+            if (user && this.getCurrentVoiceRoom()) {
+                this.populateRoomVideo(user);
             }
         },
         async performBodyPix(net, canvas, video) {

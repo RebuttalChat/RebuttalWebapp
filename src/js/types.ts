@@ -1,10 +1,25 @@
 import { BodyPix } from '@tensorflow-models/body-pix';
 import { parser } from './parser';
-import { type RoomUUID, type UserUUID, type ConnUUID, v1_shared_room, v1_shared_user, v1_shared_context_type, v1_shared_message_ephemeral, v1_shared_message_real, v1_shared_message_update } from '../../protocol/v1/shared';
-import { v1_cts_packet } from '../../protocol/v1/client_to_server';
-import { v0_cts_packet } from '../../protocol/v0/client_to_server';
+import {
+    type RoomUUID,
+    type UserUUID,
+    type v1_shared_room,
+    type v1_shared_user,
+    type v1_shared_context_type,
+    type v1_shared_message_ephemeral,
+    type v1_shared_message_real,
+    type v1_shared_message_update
+} from 'rebuttal-protocol/iface/v1/shared.iface';
+import { any_cts_packet } from 'rebuttal-protocol/iface/all.iface';
 
-export type VideoPayload = VideoReqType | RTCIceCandidateInit | RTCSessionDescriptionInit;
+export type MediaContentRole = "main" | "slides";
+
+export type ConnUUID = string;
+
+export type VideoPayload =
+    | RTCIceCandidateInit
+    | RTCSessionDescriptionInit
+    | { renegotiate: MediaContentRole };
 
 export enum ServerState {
     NO_CONNECTION,
@@ -147,7 +162,6 @@ export interface RebuttalApp {
     getFullscreenMetadata(): FullscreenMetadata | null,
     closeFullscreen(),
     getParser(): typeof parser,
-    getWhiteNoise(): MediaStream,
 
     show_context_menu(list: ContextMenuItem[], e: Event),
     close_context_menu(),
@@ -299,8 +313,8 @@ export interface RebuttalClient {
     closeConnections(),
 
     populateStreamsInVoiceRoom(): void,
-    replaceAllPeerMedia(): void
-    replacePeerMedia(userid: UserUUID): void, // TODO typing
+    replaceAllPeerMedia(): Promise<void>,
+    replacePeerMedia(userid: UserUUID): Promise<void>,
 
     showCustomWindow(custom_window: unknown),
 
@@ -313,14 +327,14 @@ export interface RebuttalClient {
     updateDeviceState(): void,
     updateRemoteDeviceState(userid: UserUUID, has_video: boolean, has_audio: boolean),
 
-    startCall(userid: UserUUID),
+    startCall(userid: UserUUID, force_offer?: boolean),
     createPeerConnection(userid: UserUUID): void,
     getPeerConnection(userid: UserUUID): RTCPeerConnection | undefined,
 
     // Methods to change the client UI
     cleanupStream(user: ConnUUID),
     setWatching(user: UserUUID, watching: boolean),
-    setWatchingMe(userid: UserUUID, watching: boolean),
+    setWatchingMe(userid: UserUUID, watching: boolean): Promise<void>,
     populateRoom(),
     populateRoomVideo(user: v1_shared_user),
     populateUserList(),
@@ -334,7 +348,7 @@ export interface VideoReqType {
 
 export interface Sender {
     ws: WebSocket | null,
-    packet: (json: v1_cts_packet | v0_cts_packet) => void,
+    packet: (json: any_cts_packet) => void,
     login: (username: string, password: string, protocol_to: string) => void,
     video: (payload: VideoPayload, touserid: UserUUID) => void,
     letmesee: (touserid: UserUUID, message: boolean) => void,
@@ -350,6 +364,7 @@ export interface Sender {
     invite: (groupName: string) => void,
     signup: (invite: string, friendly_name: string, username: string, password: string) => void,
     talking: (talking: boolean) => void,
+    golive: (livestate: boolean, livelabel) => void,
 }
 
 // A Super-type with extra storage. Used similar to private members in other languages
@@ -381,6 +396,7 @@ export type RebuttalClientInternal = RebuttalClient & {
     i_am_watching: UserUUID[],
     watching_me: UserUUID[],
     peer_connection: Map<UserUUID, RTCPeerConnection>,
+    pending_candidates: Map<UserUUID, RTCIceCandidateInit[]>,
     last_chat_y_pos: number,
     cached_file_upload: Blob | null,
     cached_tags: UserUUID[],
@@ -390,11 +406,17 @@ export type RebuttalClientInternal = RebuttalClient & {
     live_streams: Map<UserUUID, MediaStream>,
     webcam_streams: Map<UserUUID, MediaStream>,
     skip_scroll_calc: boolean,
+    pending_calls: Set<UserUUID>,
+    remote_video_roles: Map<UserUUID, Map<string, MediaContentRole>>,
+    local_video_transceivers: Map<UserUUID, { main?: RTCRtpTransceiver; slides?: RTCRtpTransceiver }>,
+    remote_device_state: Map<UserUUID, { audio: boolean; video: boolean }>
+    get_local_video_roles_by_mid(userid: UserUUID, pc: RTCPeerConnection): Map<string, MediaContentRole>,
+    ensureImpoliteVideoTransceiver(userid: UserUUID, role: MediaContentRole, remote_requested: boolean): Promise<void>,
 
     updateAutocomplete(userlist: v1_shared_user[] | null),
     autocomplete(userid: UserUUID | null),
     amIWatching(userid: UserUUID),
-    isWatchingMe(userid: UserUUID),
+    isWatchingMe(userid: UserUUID): boolean,
 
     restartStream(userid: UserUUID),
 
@@ -408,5 +430,6 @@ export type RebuttalClientInternal = RebuttalClient & {
     get_or_reconstitute(id: string, template: string, values: ReconstituteValues): HTMLElement,
     init: () => void,
     send_message: () => void,
+    updateConnectionOverlay(user: UserUUID, pc?: RTCPeerConnection),
 
 };

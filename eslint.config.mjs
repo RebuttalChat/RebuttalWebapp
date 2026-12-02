@@ -6,9 +6,9 @@ import eslint from "@eslint/js";
 import jest from "eslint-plugin-jest";
 
 export default defineConfig([
-  globalIgnores(["client/*", "invite/*", "coverage/*"]),
+  globalIgnores(["*.mjs", "*.js"]),
   {
-    files: ["**/*.test.js"],
+    files: ["**/*.test.ts"],
     ...jest.configs["flat/recommended"],
     rules: {
       ...jest.configs["flat/recommended"].rules,
@@ -41,7 +41,6 @@ export default defineConfig([
       ],
       "@typescript-eslint/no-misused-promises": "error",
       "@typescript-eslint/no-floating-promises": "error",
-      "@typescript-eslint/no-explicit-any": "off",
       "@typescript-eslint/naming-convention": [
         "error",
         {

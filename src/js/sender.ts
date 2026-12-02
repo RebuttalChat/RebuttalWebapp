@@ -1,14 +1,18 @@
-import { type RoomUUID, type UserUUID, v1_shared_context_type, v1_shared_message_ephemeral, v1_shared_message_update } from "../../protocol/v1/shared";
+import { type any_cts_packet } from "rebuttal-protocol/iface/all.iface";
+import {
+    type RoomUUID,
+    type UserUUID,
+    v1_shared_context_type,
+    v1_shared_message_ephemeral,
+    v1_shared_message_update
+} from "rebuttal-protocol/iface/v1/shared.iface";
 import { type Sender, type VideoPayload } from "./types";
-import { v1_cts_packet } from '../../protocol/v1/client_to_server';
-import { v0_cts_packet } from '../../protocol/v0/client_to_server';
 
-type any_packet = v1_cts_packet | v0_cts_packet;
 
 export function create_sender(): Sender {
     return {
         ws: null,
-        packet: function (json: any_packet): void {
+        packet: function (json: any_cts_packet): void {
             this.ws?.send(JSON.stringify(json));
         },
         login: function (email: string, password: string, protocol: string) {
@@ -58,5 +62,8 @@ export function create_sender(): Sender {
         talking(talking: boolean) {
             this.packet({ type: "talking", talking });
         },
+        golive(livestate: boolean, livelabel: string) {
+            this.packet({ type: "golive", livestate, livelabel })
+        }
     }
 }

@@ -1,12 +1,24 @@
 // Instance of types.ts RebuttalApp
-import { type AppSettings, type RebuttalClient, type RebuttalApp, type Theme, type FullscreenMetadata, ContextMenuItem, type ReconstituteValues, AudioList, AppHTML, ClientCredentials, exact_device } from "./types";
+import {
+    type AppSettings,
+    type RebuttalClient,
+    type RebuttalApp,
+    type Theme,
+    type FullscreenMetadata,
+    type ContextMenuItem,
+    type ReconstituteValues,
+    type AudioList,
+    type AppHTML,
+    type ClientCredentials,
+    type exact_device,
+    type ConnUUID
+} from "./types";
 import { create_app_settings } from "./app_settings";
 import app_context_menu_item from "../templates/app_context_menu_item.html";
 import { v4 as uuidv4 } from 'uuid';
 import { create_client } from "./client";
 import { parser } from "./parser";
 import { create_sound_reader } from "./sound_reader";
-import { type ConnUUID } from "../../protocol/v1/shared";
 
 export function create_app(no_init = false) {
     // Functions in Internal app should not be called from outside and are intended ONLY to assist readability and deduplication
@@ -70,7 +82,6 @@ export function create_app(no_init = false) {
         settings: AppSettings,
         fullscreen_metadata: FullscreenMetadata | null,
         soundlist: AudioList,
-        whitenoise: MediaStream | null,
         addClient: (e: Event) => boolean,
         hideAllTabs: () => void,
         showTab: (hostname: ConnUUID | null) => void
@@ -113,7 +124,6 @@ export function create_app(no_init = false) {
         is_running_in_electron: electron_check,
         settings: app_settings,
         fullscreen_metadata: null,
-        whitenoise: null,
         soundlist: {},
         parser: parser,
 
@@ -251,7 +261,6 @@ export function create_app(no_init = false) {
             return this.allow_livestream_audio;
         },
         createAudioConstraints() {
-
             let device_id: string | undefined | null | exact_device = this.getSettings().getAudioDevice();
             device_id = (device_id === 'undefined') ? 'none' : device_id;
             device_id = (device_id !== 'none') ? { exact: device_id } : undefined;
@@ -284,7 +293,13 @@ export function create_app(no_init = false) {
             return constraints;
         },
         closeLivestream() {
-
+            if (this.local_live_stream == null) { return; }
+            this.local_live_stream.getTracks().forEach(track => track.stop());
+            this.local_live_stream = null;
+            for (const client of this.getAllClients()) {
+                client.send.golive(false, "");
+                void client.replaceAllPeerMedia();
+            }
         },
         ensureLivestreamPermission() {
             if (!this.allow_livestream_video) {
@@ -311,68 +326,99 @@ export function create_app(no_init = false) {
                     .getDisplayMedia(constraints)
                     .then(stream => {
                         this.local_live_stream = stream;
+                        const video_track = stream.getVideoTracks()[0];
+                        const livelabel = video_track?.label || "Screen Share";
+                        stream.getVideoTracks()[0]?.addEventListener('ended', () => {
+                            this.allow_livestream_video = false;
+                            this.closeLivestream();
+                            this.updateDeviceState();
+                        });
+                        for (const client of this.getAllClients()) {
+                            client.send.golive(true, livelabel);
+                            void client.replaceAllPeerMedia();
+                        }
                         this.updateDeviceState();
-                    }).catch(() => { });
+                    }).catch(() => {
+                        this.allow_livestream_video = false;
+                        this.updateDeviceState();
+                    });
             }
         },
         closeWebcamDevice() {
             if (this.local_webcam_stream == null) { return; }
             this.local_webcam_stream.getTracks().forEach(track => track.stop());
             this.local_webcam_stream = null;
+            this.local_filtered_stream = null;
+            for (const client of this.getAllClients()) {
+                void client.replaceAllPeerMedia();
+            }
         },
 
         ensureDevicePermission() {
-            console.log("Rechecking device with options mic : " + this.allow_mic + " vid : " + this.allow_webcam)
-            if (!this.allow_webcam && !this.allow_mic && this.local_webcam_stream) {
-                this.closeWebcamDevice();
+            if (!this.allow_webcam && !this.allow_mic) {
                 return;
             }
-            if (this.local_webcam_stream == null) {
-                // Only get a new device stream when cached is null.
-                // To force a device change you must first stop the current one
-                navigator.mediaDevices
-                    .getUserMedia(this.createConstraints())
-                    .then(stream => {
-                        this.local_webcam_stream = stream;
-                        if (this.local_webcam_stream.getAudioTracks().length > 0) {
-                            this.local_filtered_stream = create_sound_reader(this.local_webcam_stream).stream;
-                        } else {
-                            this.local_filtered_stream = null;
+
+            const has_video_track = this.local_webcam_stream != null && this.local_webcam_stream.getVideoTracks().length > 0;
+            const has_audio_track = this.local_webcam_stream != null && this.local_webcam_stream.getAudioTracks().length > 0;
+
+            const needs_video = this.allow_webcam && !has_video_track;
+            const needs_audio = this.allow_mic && !has_audio_track;
+
+            if (!needs_video && !needs_audio) {
+                return;
+            }
+
+            const constraints: MediaStreamConstraints = {
+                video: needs_video ? this.createVideoConstraints() : false,
+                audio: needs_audio ? this.createAudioConstraints() : false,
+            };
+
+            navigator.mediaDevices
+                .getUserMedia(constraints)
+                .then(new_stream => {
+                    if (this.local_webcam_stream == null) {
+                        this.local_webcam_stream = new_stream;
+                    } else {
+                        for (const track of new_stream.getTracks()) {
+                            this.local_webcam_stream.addTrack(track);
                         }
+                    }
+
+                    if (needs_audio && this.local_webcam_stream.getAudioTracks().length > 0) {
+                        this.local_filtered_stream = create_sound_reader(this.local_webcam_stream).stream;
+                    }
+
+                    this.updateDeviceState();
+                    for (const client of this.getAllClients()) {
+                        void client.replaceAllPeerMedia();
+                    }
+                    return navigator.mediaDevices.enumerateDevices();
+                })
+                .then((devices) => {
+                    if (devices) console.log(devices);
+                })
+                .catch(err => {
+                    console.error("Failed to acquire media devices:", err);
+                    if (needs_video) {
+                        this.allow_webcam = false;
                         this.updateDeviceState();
-
-                        // Any existing PC need the stream
-                        for (const client of this.getAllClients()) {
-                            client.replaceAllPeerMedia();
-                        }
-                        return navigator.mediaDevices.enumerateDevices();
-                    })
-                    .then((devices) => {
-                        // Update These Devices into settings dropdown
-
-                        // TODO
-                        console.log(devices);
-
-                    })
-                    .catch(err => {
-                        console.info("No webcam appears to be present:");
-                        console.error("error:" + err);
-                        if (this.allow_webcam) {
-                            this.allow_webcam = false;
-                            this.updateDeviceState();
+                        if (needs_audio) {
                             this.ensureDevicePermission();
                         }
-                        // Put 'Any' back in. At this point we've lost our custom device list
-
-                        // TODO
-                        console.log("Removing webcam devices");
-                    });
-            }
+                    } else if (needs_audio) {
+                        this.allow_mic = false;
+                        this.updateDeviceState();
+                    }
+                });
         },
         toggleAllowMic() {
             this.allow_mic = !this.allow_mic;
             this.ensureDevicePermission();
             this.updateDeviceState();
+            for (const client of this.getAllClients()) {
+                void client.replaceAllPeerMedia();
+            }
         },
         toggleAllowWebcam() {
             this.allow_webcam = !this.allow_webcam;
@@ -452,6 +498,15 @@ export function create_app(no_init = false) {
             for (const client of this.client_list.values()) {
                 client.updateDeviceState();
             }
+            if (this.local_live_stream) {
+                for (const audio of this.local_live_stream.getAudioTracks()) {
+                    audio.enabled = this.allow_livestream_audio;
+                };
+                for (const video of this.local_live_stream.getVideoTracks()) {
+                    video.enabled = this.allow_livestream_video;
+                };
+            }
+
 
             this.el.toggle_mic_img.src = "img/" + this.getSettings().getTheme() + (this.hasMic() ? "/micon.svg" : "/micoff.svg");
             this.el.toggle_webcam_img.src = "img/" + this.getSettings().getTheme() + (this.hasWebcam() ? "/webcamon.svg" : "/webcamoff.svg");
@@ -468,14 +523,6 @@ export function create_app(no_init = false) {
                 };
                 for (const video of this.local_webcam_stream.getVideoTracks()) {
                     video.enabled = this.allow_webcam;
-                };
-            }
-            if (this.local_live_stream) {
-                for (const audio of this.local_live_stream.getAudioTracks()) {
-                    audio.enabled = this.allow_livestream_video;
-                };
-                for (const video of this.local_live_stream.getVideoTracks()) {
-                    video.enabled = this.allow_livestream_audio;
                 };
             }
         },
@@ -576,29 +623,6 @@ export function create_app(no_init = false) {
                 return recon;
             }
             return try_get;
-        },
-        getWhiteNoise(): MediaStream {
-            if (this.whitenoise == null) {
-
-                const width = 50;
-                const height = 25;
-                const canvas = Object.assign(document.createElement("canvas"), { width, height });
-                const ctx = canvas.getContext('2d');
-                if (ctx == null) {
-                    throw new Error("Null canvas context");
-                }
-                ctx.fillRect(0, 0, width, height);
-                const p = ctx.getImageData(0, 0, width, height);
-                requestAnimationFrame(function draw() {
-                    for (let i = 0; i < p.data.length; i++) {
-                        p.data[i++] = p.data[i++] = p.data[i++] = Math.random() * 255;
-                    }
-                    ctx.putImageData(p, 0, 0);
-                    requestAnimationFrame(draw);
-                });
-                this.whitenoise = canvas.captureStream();
-            }
-            return this.whitenoise;
         },
         reconstitute(input: string, values: ReconstituteValues): HTMLElement {
             const a = document.createElement("div");

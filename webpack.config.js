@@ -8,8 +8,12 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 const config = {
   resolve: {
-    extensions: [".ts", ".js"],
+    extensions: ['.tsx', '.ts', '.js'],
+    extensionAlias: {
+      '.js': ['.ts', '.tsx', '.js'],
+    },
   },
+
   mode: "development",
   entry: "./src/js/main.ts",
   output: {

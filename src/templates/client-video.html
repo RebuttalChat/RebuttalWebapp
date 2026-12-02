@@ -1,10 +1,13 @@
 <div class="videopair" id="{{client}}-video-pair-{{userid}}" data-userid="{{userid}}">
-    <div class=" videodiv" id="{{client}}-video-container-{{userid}}">
-        <video id="{{client}}-video-{{userid}}" poster="{{avatar}}" autoPlay="true" playsInline="true"
-            volume="{{uservolume}}" class="videovideo" height="250" width="444">
-
-        </video>
+    <div class="videodiv" id="{{client}}-video-container-{{userid}}">
+        <video id="{{client}}-video-{{userid}}" autoPlay="true" playsInline="true" volume="{{uservolume}}"
+            class="videovideo" height="250" width="444"></video>
         <canvas height="250" width="444" hidden="true" id="{{client}}-blur-{{userid}}"></canvas>
+        <div class="videouserinfo" id="{{client}}-video-info-{{userid}}">
+            <img class="videoavatar" id="{{client}}-video-avatar-{{userid}}" src="{{avatar}}" alt="">
+            <span class="videoname" id="{{client}}-video-name-{{userid}}"></span>
+        </div>
+        <div class="videonamelabel" id="{{client}}-video-label-{{userid}}"></div>
         <img src="img/{{theme}}/webcamoff.svg" id="{{client}}-novideo-{{userid}}" class="videonovideo"
             data-src="webcamoff.svg" alt="has no video" title="No video">
         <img src="img/{{theme}}/micoff.svg" id="{{client}}-noaudio-{{userid}}" class="videonoaudio" alt="has no audio"
@@ -15,6 +18,10 @@
     <div class="livediv" id="{{client}}-livestream-container-{{userid}}">
         <video id="{{client}}-live-{{userid}}" autoPlay="true" playsInline="true" class="livestreamvideo"></video>
         <div id="{{client}}-live-message-{{userid}}" class="livestreamavailable">
+            <img class="videoavatar" id="{{client}}-live-avatar-{{userid}}" src="{{avatar}}" alt="">
+            <span class="videoname" id="{{client}}-live-title-{{userid}}"></span>
+            <button type="button" class="watchstreambutton">Click to watch</button>
         </div>
+        <div class="videonamelabel" id="{{client}}-live-label-{{userid}}"></div>
     </div>
 </div>

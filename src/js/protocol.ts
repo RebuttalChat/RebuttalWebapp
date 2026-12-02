@@ -2,26 +2,29 @@
 /* eslint-disable @typescript-eslint/no-unsafe-member-access */
 import { RebuttalClientInternal, VideoPayload } from "./types";
 import * as QRCode from 'qrcode';
-import v1_stc_iface from '../../protocol/v1/server_to_client-ti';
-import v0_stc_iface from '../../protocol/v0/server_to_client-ti';
-import v1_shared_iface from "../../protocol/v1/shared-ti";
-import v0_shared_iface from "../../protocol/v0/shared-ti";
-import { v1_stc_packet } from '../../protocol/v1/server_to_client';
-import { v0_stc_packet } from '../../protocol/v0/server_to_client';
-import { createCheckers } from 'ts-interface-checker';
+import { checker } from 'rebuttal-protocol/checker';
+import { any_stc_packet } from "rebuttal-protocol/iface/all.iface";
+import { parse_video_content_by_mid, stamp_video_content_by_mid } from "./sdp_content";
 
-type any_packet = v1_stc_packet | v0_stc_packet;
-const checker = createCheckers(v1_stc_iface, v1_shared_iface, v0_shared_iface, v0_stc_iface);
+function normalize_candidate(pc: RTCPeerConnection, cand: RTCIceCandidateInit): RTCIceCandidateInit {
+    if (typeof cand.sdpMLineIndex === "number") {
+        const transceiver = pc.getTransceivers()[cand.sdpMLineIndex];
+        if (transceiver?.mid && cand.sdpMid !== transceiver.mid) {
+            return { ...cand, sdpMid: transceiver.mid };
+        }
+    }
+    return cand;
+}
 
 export function handle_message(client: RebuttalClientInternal,
     unknown_packet: unknown) {
-    const valid = checker.v1_stc_packet.test(unknown_packet) || checker.v0_stc_packet.test(unknown_packet);
+    const valid = checker.any_stc_packet.test(unknown_packet);
     if (!valid) {
         console.log("Invalid Packet");
         console.log(unknown_packet);
         return;
     }
-    const packet = unknown_packet as any_packet;
+    const packet = unknown_packet as any_stc_packet;
     switch (packet.type) {
         case "connect":
             {
@@ -119,55 +122,62 @@ export function handle_message(client: RebuttalClientInternal,
             } else {
                 client.cleanupStream(userid);
                 client.setWatching(userid, false);
-                client.setWatchingMe(userid, false);
+                void client.setWatchingMe(userid, false);
             }
         }
             return
         case "video": {
             const { payload, touserid, fromuserid } = packet;
             const payload_typed = payload as VideoPayload;
-            console.log("Got a video packet");
             if (!client.userIsMe(touserid)) {
-                console.log("It wasn't for me. Discarding");
                 return;
             }
+            const flush_candidates = async (pc: RTCPeerConnection) => {
+                const queued = client.pending_candidates.get(fromuserid);
+                if (queued) {
+                    client.pending_candidates.delete(fromuserid);
+                    for (const cand of queued) {
+                        await pc.addIceCandidate(normalize_candidate(pc, cand))
+                            .catch((e) => console.log("Queued ICE error:", e));
+                    }
+                }
+            };
 
             if ('type' in payload_typed && typeof payload_typed.type == 'string') {
                 if (payload_typed.type == "offer") {
-                    const pc = client.getPeerConnection(fromuserid);
+                    let pc = client.getPeerConnection(fromuserid);
                     if (pc == undefined) {
-                        console.log("Video offer but no PeerConnection");
-                        return;
-                    }
-                    console.log("Got offer");
-
-                    if (pc.signalingState != "stable") {
-                        if (touserid < fromuserid) {
-                            pc.setLocalDescription({ type: "rollback" })
-                                .then(() => { console.log("SLD rollback complete") })
-                                .catch((err) => { console.log("set Local Description failed to rollback " + err) });
-                        } else {
-                            pc.setRemoteDescription(payload_typed).catch((e) => console.log("Unable to set remote description " + e))
+                        client.createPeerConnection(fromuserid);
+                        pc = client.getPeerConnection(fromuserid);
+                        if (pc == undefined) {
+                            return;
                         }
-
-
                     }
-                    pc.setRemoteDescription(payload_typed)
-                        .catch((e) => console.log("Unable to setRemoteDescription for offer " + e));
-                    pc.createAnswer()
-                        .then((answer) => {
-                            const ld = pc.setLocalDescription(answer);
-                            client.send.video(answer, fromuserid);
-                            return ld;
-                        })
-                        .then(() => {
-                            if (pc.localDescription != null) {
-
-                                client.send.video(pc.localDescription, fromuserid);
+                    const remote_roles = parse_video_content_by_mid(payload_typed.sdp ?? "");
+                    client.remote_video_roles.set(fromuserid, remote_roles);
+                    const handle_offer = async () => {
+                        if (!pc) return;
+                        if (pc.signalingState !== "stable") {
+                            if (touserid < fromuserid) {
+                                await pc.setLocalDescription({ type: "rollback" });
+                            } else {
+                                return;
                             }
-
-                        })
-                        .catch((e) => console.log("Unable to answer " + e));
+                        }
+                        await pc.setRemoteDescription(payload_typed);
+                        await client.replacePeerMedia(fromuserid);
+                        await flush_candidates(pc);
+                        const answer = await pc.createAnswer();
+                        await pc.setLocalDescription(answer);
+                        if (pc.localDescription?.sdp) {
+                            const tagged_answer = stamp_video_content_by_mid(
+                                pc.localDescription.sdp,
+                                remote_roles
+                            );
+                            client.send.video({ type: "answer", sdp: tagged_answer }, fromuserid);
+                        }
+                    };
+                    handle_offer().catch((e) => console.log("Unable to answer offer: " + e));
                     return;
                 } else if (payload_typed.type == "answer") {
                     const pc = client.getPeerConnection(fromuserid);
@@ -180,52 +190,44 @@ export function handle_message(client: RebuttalClientInternal,
 
                     if (pc.signalingState == "stable") {
                         console.log("Ignoring answer while stable");
-                        return
+                        return;
                     }
+                    const remote_roles = parse_video_content_by_mid(payload_typed.sdp ?? "");
+                    client.remote_video_roles.set(fromuserid, remote_roles);
 
                     pc.setRemoteDescription(new RTCSessionDescription(payload_typed))
+                        .then(() => flush_candidates(pc))
                         .then(() => {
-                            console.log("SRD from answer complete")
-                            if (pc.localDescription != null) {
-                                client.send.video(pc.localDescription, fromuserid);
-                            }
-                        }
-                        ).catch(err => {
+                            console.log("SRD from answer complete");
+                        })
+                        .catch(err => {
                             console.log(err);
                         });
                     return;
                 }
-            } else if ('message' in payload_typed) {
-                if (payload_typed.message == "fuckoff") {
-                    console.log("Hanging up Peer");
-                    client.cleanupStream(fromuserid);
-                    return;
-                } else if (payload_typed.message == "callme") {
-
-                    console.log("Got a callme");
-                    client.startCall(fromuserid);
-                    return;
-                }
-
             } else if ('candidate' in payload_typed) {
                 const pc = client.getPeerConnection(fromuserid);
-
-                if (pc == undefined) {
-                    console.log("Video candidate but no PeerConnection");
+                if (pc == undefined || pc.remoteDescription == null) {
+                    const queue = client.pending_candidates.get(fromuserid) ?? [];
+                    queue.push(payload_typed);
+                    client.pending_candidates.set(fromuserid, queue);
                     return;
                 }
-                console.log("Got candidate");
-
-                pc.addIceCandidate(payload_typed)
-                    .then(() => {
-                        console.log("IceCandidate from candidate complete")
-                    })
-                    .catch(e => {
-                        console.log(e);
-                    });
-
-                break;
+                pc.addIceCandidate(normalize_candidate(pc, payload_typed))
+                    .catch((e) => console.log("ICE candidate error:", e));
+                return;
+            } else if ('renegotiate' in payload_typed && typeof payload_typed.renegotiate === 'string') {
+                if (!client.user_uuid || client.user_uuid < fromuserid) {
+                    return;
+                }
+                const pc = client.getPeerConnection(fromuserid);
+                if (!pc) return;
+                const role = payload_typed.renegotiate === "slides" ? "slides" : "main";
+                void client.ensureImpoliteVideoTransceiver(fromuserid, role, true);
+                return;
             }
+
+
         }
             return
         case "updatePerms": {
@@ -285,8 +287,12 @@ export function handle_message(client: RebuttalClientInternal,
             return
         case 'talking': {
             const { userid, talking } = packet;
-            const sideuser = document.getElementById('user-' + userid)
-            const videouser = document.getElementById('videodiv-' + userid);
+            const user = client.getUserByUUID(userid);
+            if (user) {
+                user.talking = talking;
+            }
+            const sideuser = document.getElementById(client.connection_id + '-user-' + userid + '-selector');
+            const videouser = document.getElementById(client.connection_id + '-video-container-' + userid);
             if (talking) {
                 if (sideuser) { sideuser.classList.add('usertalking'); }
                 if (videouser) { videouser.classList.add('videodivtalking'); }
@@ -297,7 +303,8 @@ export function handle_message(client: RebuttalClientInternal,
                 //if (client.getApp().isRunningInElectron()) { window.ipc.send('talkstop', userid); }
             }
         }
-            return
+            return;
+
         case 'golive': {
             const { livestate, livelabel, userid, roomid } = packet;
             const user = client.getUserByUUID(userid);
@@ -305,24 +312,37 @@ export function handle_message(client: RebuttalClientInternal,
                 user.livestate = livestate;
                 user.livelabel = livelabel;
             }
-            if (!livestate) {
-                client.setWatching(userid, false);
+            for (const r of client.getRoomList()) {
+                const ru = r.userlist.find((u) => u.id === userid);
+                if (ru) {
+                    ru.livestate = livestate;
+                    ru.livelabel = livelabel;
+                }
             }
-            if (client.setCurrentVoiceRoom(roomid)) {
+            if (!livestate) {
+                client.live_streams.delete(userid);
+                if (client.amIWatching(userid)) {
+                    client.setWatching(userid, false);
+                }
+            }
+            if (livestate && client.isInVoiceRoom(roomid)) {
                 client.getApp().playSound("streamstarted");
             }
             client.populateRoom();
         }
-            return
+            return;
+
         case 'letmesee': {
             const { touserid, fromuserid, message } = packet;
             if (client.userIsMe(touserid)) {
-                client.setWatching(fromuserid, message);
+                void client.setWatchingMe(fromuserid, message).then(() => {
+                    client.populateRoom();
+                });
+            } else {
+                client.populateRoom();
             }
-            client.replacePeerMedia(fromuserid);
-            client.populateRoom();
         }
-            return
+            return;
         case 'presentcustomwindow': {
             client.showCustomWindow(packet.window);
         }
