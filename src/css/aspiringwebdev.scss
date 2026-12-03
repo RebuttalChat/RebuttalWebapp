@@ -10,12 +10,11 @@
 @use "include/custom-select";
 @use "include/settings";
 @use "include/client";
-
-
+@use "include/window";
 
 body {
     font-family: monospace;
-    color:white;
+    color: white;
 }
 
 .userlist {
@@ -26,10 +25,12 @@ body {
     border-right: 1px solid #394a6d;
 }
 
-.login{
+.login {
     border: 1px solid #394a6d;
 }
-input[type=text], input[type=password] {
+
+input[type=text],
+input[type=password] {
     background-color: black;
     border: 1px solid #394a6d;
     color: white;
@@ -37,7 +38,10 @@ input[type=text], input[type=password] {
     margin: 4px 2px;
     cursor: pointer;
 }
-input[type=button], input[type=submit], input[type=reset] {
+
+input[type=button],
+input[type=submit],
+input[type=reset] {
     background-color: black;
     border: 1px solid #394a6d;
     color: white;
@@ -45,26 +49,33 @@ input[type=button], input[type=submit], input[type=reset] {
     margin: 4px 2px;
     cursor: pointer;
 }
+
 .custom-select__trigger {
     background-color: black;
     color: white;
 }
+
 .custom-options {
     background-color: black;
 }
+
 .custom-option {
-    color:white;
+    color: white;
 }
-.custom-option:hover{
+
+.custom-option:hover {
     color: yellow;
 }
+
 .custom-option:selected {
     color: black;
     background-color: yellow;
 }
-.arrow::before{
+
+.arrow::before {
     background-color: white;
 }
-.arrow::after{
+
+.arrow::after {
     background-color: white;
 }

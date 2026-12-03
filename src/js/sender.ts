@@ -64,6 +64,13 @@ export function create_sender(): Sender {
         },
         golive(livestate: boolean, livelabel: string) {
             this.packet({ type: "golive", livestate, livelabel })
-        }
+        },
+        remove_message(roomid: RoomUUID, messageid: number) {
+            this.packet({ type: 'removemessage', roomid, messageid });
+        },
+        window_input(windowid: string, inputid: string, value: string, allinputs: { [key: string]: string }) {
+            this.packet({ type: 'windowinput', windowid, inputid, value, allinputs });
+        },
+
     }
 }

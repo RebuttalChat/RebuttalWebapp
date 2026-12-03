@@ -19,6 +19,7 @@ import { v4 as uuidv4 } from 'uuid';
 import { create_client } from "./client";
 import { parser } from "./parser";
 import { create_sound_reader } from "./sound_reader";
+import { init_settings_ui } from "./settings_ui";
 
 export function create_app(no_init = false) {
     // Functions in Internal app should not be called from outside and are intended ONLY to assist readability and deduplication
@@ -227,14 +228,21 @@ export function create_app(no_init = false) {
             return this.active_tab;
         },
         isShowingPopup: function (): boolean {
-            throw new Error("Function not implemented.");
+            return (
+                this.isShowingClientSettings() ||
+                this.isShowingServerSettings() ||
+                this.el.popup_custom_outer.style.display !== 'none'
+            );
         },
         isShowingServerSettings: function (): boolean {
-            throw new Error("Function not implemented.");
+            const el = document.getElementById('popupserver');
+            return el !== null && el.style.display !== 'none';
         },
         isShowingClientSettings: function (): boolean {
-            throw new Error("Function not implemented.");
+            const el = document.getElementById('popupsettings');
+            return el !== null && el.style.display !== 'none';
         },
+
         hasMic(): boolean {
             if (this.local_webcam_stream == null || this.local_webcam_stream.getAudioTracks().length == 0) {
                 return false;
@@ -527,6 +535,7 @@ export function create_app(no_init = false) {
             }
         },
         show_context_menu(list: ContextMenuItem[], e: MouseEvent) {
+            this.el.context_menu.replaceChildren();
             let x = 0;
             let y = 0;
             if (e.pageX && e.pageY) {
@@ -561,7 +570,6 @@ export function create_app(no_init = false) {
                 this.el.context_menu.style.bottom = (window.innerHeight - y) + "px"
                 this.el.context_menu.style.top = '';
             }
-            this.el.context_menu.innerHTML = '';
             for (const item of list) {
                 const uuid = uuidv4();
                 const itemdiv = this.reconstitute(app_context_menu_item, { text: item.text, uuid: uuid, slidervalue: "" + item.slider });
@@ -584,16 +592,23 @@ export function create_app(no_init = false) {
                     if ('callback' in item) {
                         itemdiv.onclick = () => { this.close_context_menu(); item.callback(); };
                     }
-                    if ('class' in item) {
+                    if (item.class && item.class.trim().length > 0) {
                         itemdiv.classList.add(item.class);
                     }
                     slider.style.display = 'none';
                     slider_label.style.display = 'none';
                     text.style.display = '';
                 }
+                this.el.context_menu.appendChild(itemdiv);
             }
             this.el.context_menu.style.display = "block";
             this.el.context_menu_outer.style.display = "block";
+            this.el.context_menu_outer.onclick = (ev: MouseEvent) => {
+                if (ev.target === this.el.context_menu_outer) {
+                    this.close_context_menu();
+                }
+            };
+
             this.el.context_menu.onmouseleave = () => {
                 this.el.context_menu.onmouseleave = null;
                 this.el.context_menu.style.display = 'none';
@@ -674,6 +689,20 @@ export function create_app(no_init = false) {
             return false;
         },
         init: function () {
+            init_settings_ui(this, this.el.settings_img, themes);
+            this.el.server_settings_img.onclick = () => {
+                const srv_popup = document.getElementById('popupserver');
+                if (srv_popup) {
+                    srv_popup.style.display = srv_popup.style.display === 'none' ? '' : 'none';
+                }
+            };
+            const srv_close = document.getElementById('serverclose');
+            if (srv_close) {
+                srv_close.onclick = () => {
+                    const srv_popup = document.getElementById('popupserver');
+                    if (srv_popup) srv_popup.style.display = 'none';
+                };
+            }
             this.setTheme(this.getSettings().getTheme());
             this.setSoundTheme(this.getSettings().getSoundTheme());
             this.el.fullscreen_div.onclick = () => { this.closeFullscreen() };

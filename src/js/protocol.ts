@@ -97,11 +97,15 @@ export function handle_message(client: RebuttalClientInternal,
                 client.getApp().playSound('voicejoin');
             }
             if (client.userIsMe(userid)) {
-                client.setCurrentVoiceRoom(roomid);
+                if (client.pending_voice_room === roomid) {
+                    client.pending_voice_room = null;
+                    client.voluntary_voice_leave = false;
+                    client.voice_evicted_reason = null;
+                    client.setCurrentVoiceRoom(roomid);
+                    client.setCurrentView(roomid);
+                }
+                client.populateRoom();
             }
-            // TODO Maybe also ensure Client UI
-
-            // Ensure App UI
             client.getApp().updateDeviceState();
         }
             return
@@ -112,20 +116,33 @@ export function handle_message(client: RebuttalClientInternal,
             return
         case "leaveRoom": {
             const { userid, roomid } = packet;
-            if (client.isInVoiceRoom(roomid)) {
+            if (client.isInVoiceRoom(roomid) && !client.userIsMe(userid)) {
                 // Someone left our room
                 client.getApp().playSound('voiceleave');
             }
             if (client.userIsMe(userid)) {
+                const was_in_voice = client.getCurrentVoiceRoom() !== null;
                 client.setCurrentVoiceRoom(null);
+                client.closeConnections();
+                client.i_am_watching = [];
+                client.watching_me = [];
+                if (client.getApp().hasLiveStream()) {
+                    client.getApp().closeLivestream();
+                }
+                if (was_in_voice && !client.voluntary_voice_leave) {
+                    client.voice_evicted_reason = "Disconnected from voice: joined from another location";
+                }
+                client.voluntary_voice_leave = false;
                 client.getApp().playSound('voiceleave');
+                client.getApp().updateDeviceState();
+                client.populateRoom();
             } else {
                 client.cleanupStream(userid);
                 client.setWatching(userid, false);
                 void client.setWatchingMe(userid, false);
             }
         }
-            return
+            return;
         case "video": {
             const { payload, touserid, fromuserid } = packet;
             const payload_typed = payload as VideoPayload;
@@ -276,11 +293,9 @@ export function handle_message(client: RebuttalClientInternal,
                 if (message) {
                     sideuser.classList.add('usermuted');
                     if (videouser) { videouser.classList.add('videodivmuted'); }
-                    if (client.getApp().isRunningInElectron()) { window.ipc.send('muted', userid); }
                 } else {
                     sideuser.classList.remove('usermuted');
                     if (videouser) { videouser.classList.remove('videodivmuted'); }
-                    if (client.getApp().isRunningInElectron()) { window.ipc.send('unmuted', userid); }
                 }
             }
         }
@@ -343,9 +358,21 @@ export function handle_message(client: RebuttalClientInternal,
             }
         }
             return;
-        case 'presentcustomwindow': {
-            client.showCustomWindow(packet.window);
+        case 'welcome': {
+            const { contextmenus } = packet;
+            client.setContextMenus(contextmenus);
         }
             return;
+        case 'presentcustomwindow': {
+            const { window } = packet;
+            client.showCustomWindow(window);
+        }
+            return
+        case 'closecustomwindow': {
+            const { windowid } = packet;
+            client.closeCustomWindow(windowid);
+        }
+            return;
+
     }
 }

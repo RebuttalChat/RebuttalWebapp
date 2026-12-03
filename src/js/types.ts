@@ -8,9 +8,11 @@ import {
     type v1_shared_context_type,
     type v1_shared_message_ephemeral,
     type v1_shared_message_real,
-    type v1_shared_message_update
+    type v1_shared_message_update,
+    type v1_shared_context_menu_collection
 } from 'rebuttal-protocol/iface/v1/shared.iface';
 import { any_cts_packet } from 'rebuttal-protocol/iface/all.iface';
+import { type WindowManager } from './window';
 
 export type MediaContentRole = "main" | "slides";
 
@@ -283,7 +285,7 @@ export interface RebuttalClient {
     getUserList(): v1_shared_user[],
     setUserList(userlist: v1_shared_user[]),
     updateRoomMessageSegment(roomid: RoomUUID, idx: number, messages: v1_shared_message_real[]),
-    setContextMenus(menus: Map<string, ContextMenuItem[]>): void,
+    setContextMenus(new_menus: v1_shared_context_menu_collection): void,
     getCurrentView(): v1_shared_room | null,
     getCurrentViewUUID(): RoomUUID | null
     setCurrentView(room: RoomUUID): void,
@@ -317,6 +319,7 @@ export interface RebuttalClient {
     replacePeerMedia(userid: UserUUID): Promise<void>,
 
     showCustomWindow(custom_window: unknown),
+    closeCustomWindow(windowid: string): void,
 
     getLiveStream(userid: UserUUID): MediaStream | null,
     getWebcamStream(userid: UserUUID): MediaStream | null,
@@ -364,7 +367,9 @@ export interface Sender {
     invite: (groupName: string) => void,
     signup: (invite: string, friendly_name: string, username: string, password: string) => void,
     talking: (talking: boolean) => void,
-    golive: (livestate: boolean, livelabel) => void,
+    golive: (livestate: boolean, livelabel: string) => void,
+    remove_message: (roomid: RoomUUID, messageid: number) => void,
+    window_input: (windowid: string, inputid: string, value: string, allinputs: { [key: string]: string }) => void,
 }
 
 // A Super-type with extra storage. Used similar to private members in other languages
@@ -407,10 +412,15 @@ export type RebuttalClientInternal = RebuttalClient & {
     webcam_streams: Map<UserUUID, MediaStream>,
     skip_scroll_calc: boolean,
     pending_calls: Set<UserUUID>,
+    voice_evicted_reason: string | null,
+    voluntary_voice_leave: boolean,
+    pending_voice_room: RoomUUID | null,
     remote_video_roles: Map<UserUUID, Map<string, MediaContentRole>>,
     local_video_transceivers: Map<UserUUID, { main?: RTCRtpTransceiver; slides?: RTCRtpTransceiver }>,
     remote_device_state: Map<UserUUID, { audio: boolean; video: boolean }>
+    custom_window_mgr: WindowManager | null,
     get_local_video_roles_by_mid(userid: UserUUID, pc: RTCPeerConnection): Map<string, MediaContentRole>,
+    bind_message_context_menu(target: HTMLElement, message: v1_shared_message_real),
     ensureImpoliteVideoTransceiver(userid: UserUUID, role: MediaContentRole, remote_requested: boolean): Promise<void>,
 
     updateAutocomplete(userlist: v1_shared_user[] | null),
@@ -431,5 +441,5 @@ export type RebuttalClientInternal = RebuttalClient & {
     init: () => void,
     send_message: () => void,
     updateConnectionOverlay(user: UserUUID, pc?: RTCPeerConnection),
-
+    populateVoiceLobby(room: v1_shared_room): void,
 };

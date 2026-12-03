@@ -68,13 +68,13 @@ html {
     position: absolute;
     cursor: default;
     z-index: 5;
-    background-color: lightcyan;
-    border: #394a6d 1px solid;
+    background-color: theme.$col2;
+    border: theme.$highlight 1px solid;
     padding: 5px;
 }
 
 .contextmenuitem {
-    border-bottom: 1px solid #394a6d;
+    border-bottom: 1px solid theme.$highlight;
 }
 
 .button {

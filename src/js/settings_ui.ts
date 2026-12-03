@@ -1,0 +1,298 @@
+import { type RebuttalApp, type Theme } from './types';
+
+function set_custom_select_value(
+    wrapper_id: string,
+    value: string,
+    fallback_label?: string,
+): void {
+    const wrapper = document.getElementById(wrapper_id);
+    if (!wrapper) return;
+    const trigger_span = wrapper.querySelector('.custom-select__trigger span');
+    const options = wrapper.querySelectorAll<HTMLElement>('.custom-option');
+
+    let matched_label: string | null = null;
+    for (const opt of options) {
+        const is_match = opt.dataset.value === value;
+        opt.classList.toggle('selected', is_match);
+        if (is_match) {
+            matched_label = opt.textContent ?? value;
+        }
+    }
+    if (trigger_span) {
+        trigger_span.textContent = matched_label ?? fallback_label ?? value;
+    }
+}
+
+function wire_custom_select(
+    wrapper_id: string,
+    on_select: (value: string) => void,
+): void {
+    const wrapper = document.getElementById(wrapper_id);
+    if (!wrapper) return;
+    const select_box = wrapper.querySelector('.custom-select');
+    const trigger = wrapper.querySelector<HTMLElement>('.custom-select__trigger');
+    const options_container = wrapper.querySelector<HTMLElement>('.custom-options');
+    if (!select_box || !trigger || !options_container) return;
+
+    trigger.onclick = (e) => {
+        e.stopPropagation();
+        for (const other of document.querySelectorAll('.custom-select.open')) {
+            if (other !== select_box) {
+                other.classList.remove('open');
+            }
+        }
+        select_box.classList.toggle('open');
+    };
+
+    options_container.onclick = (e) => {
+        const target = e.target;
+        if (!(target instanceof HTMLElement)) return;
+        const opt = target.closest<HTMLElement>('.custom-option');
+        if (!opt) return;
+        const val = opt.dataset.value ?? '';
+        set_custom_select_value(wrapper_id, val, opt.textContent ?? val);
+        select_box.classList.remove('open');
+        on_select(val);
+    };
+}
+
+function populate_select_options(
+    list_id: string,
+    items: { value: string; label: string }[],
+): void {
+    const container = document.getElementById(list_id);
+    if (!container) return;
+    container.innerHTML = '';
+    for (const item of items) {
+        const span = document.createElement('span');
+        span.className = 'custom-option';
+        span.dataset.value = item.value;
+        span.textContent = item.label;
+        container.appendChild(span);
+    }
+}
+
+export function init_settings_ui(app: RebuttalApp, settings_btn: HTMLElement, themes: Theme[]): void {
+    const settings = app.getSettings();
+    const popup = document.getElementById('popupsettings');
+    const close_btn = document.getElementById('settingsclose');
+    if (!popup || !settings_btn) return;
+
+    document.addEventListener('click', () => {
+        for (const open_sel of document.querySelectorAll('.custom-select.open')) {
+            open_sel.classList.remove('open');
+        }
+    });
+
+    const tabs = popup.querySelectorAll<HTMLElement>('.settingstab');
+    const panes = popup.querySelectorAll<HTMLElement>('.settingspane');
+    const activate_tab = (target_pane_id: string): void => {
+        for (const tab of tabs) {
+            tab.classList.toggle('selected', tab.dataset.link === target_pane_id);
+        }
+        for (const pane of panes) {
+            pane.style.display = pane.id === target_pane_id ? '' : 'none';
+        }
+    };
+    for (const tab of tabs) {
+        tab.onclick = () => {
+            if (tab.dataset.link) {
+                activate_tab(tab.dataset.link);
+            }
+        };
+    }
+    activate_tab('settingspaneappearance');
+
+    populate_select_options(
+        'settingsthemelist',
+        themes.map((t) => ({ value: t.id, label: t.name })),
+    );
+    wire_custom_select('settingstheme', (theme_id) => {
+        app.setTheme(theme_id);
+    });
+    wire_custom_select('settingsfont', (font_val) => {
+        settings.setFont(font_val);
+        document.body.style.fontFamily = font_val || '';
+    });
+
+    const refresh_media_devices = async (): Promise<void> => {
+        if (!navigator.mediaDevices?.enumerateDevices) return;
+        try {
+            const devices = await navigator.mediaDevices.enumerateDevices();
+            const mics = [{ value: 'none', label: 'Default' }];
+            const cams = [{ value: 'none', label: 'Default' }];
+            const outs = [{ value: 'none', label: 'Default' }];
+
+            for (const d of devices) {
+                if (d.kind === 'audioinput') {
+                    mics.push({
+                        value: d.deviceId,
+                        label: d.label || `Microphone (${d.deviceId.slice(0, 6)})`,
+                    });
+                } else if (d.kind === 'videoinput') {
+                    cams.push({
+                        value: d.deviceId,
+                        label: d.label || `Camera (${d.deviceId.slice(0, 6)})`,
+                    });
+                } else if (d.kind === 'audiooutput') {
+                    outs.push({
+                        value: d.deviceId,
+                        label: d.label || `Speaker (${d.deviceId.slice(0, 6)})`,
+                    });
+                }
+            }
+
+            populate_select_options('settingsmicdevicelist', mics);
+            populate_select_options('settingscamdevicelist', cams);
+            populate_select_options('settingsaudiolist', outs);
+
+            set_custom_select_value('settingsmicdevice', settings.getAudioDevice(), 'Default');
+            set_custom_select_value('settingscamdevice', settings.getCameraDevice(), 'Default');
+            set_custom_select_value('settingsaudio', 'none', 'Default');
+        } catch (err) {
+            console.warn('Unable to enumerate media devices:', err);
+        }
+    };
+
+    wire_custom_select('settingsmicdevice', (dev) => {
+        settings.setAudioDevice(dev);
+        app.updateDeviceState();
+    });
+    wire_custom_select('settingscamdevice', (dev) => {
+        settings.setCameraDevice(dev);
+        app.updateDeviceState();
+    });
+    wire_custom_select('settingsaudio', () => {
+    });
+
+    const noise_cb = document.getElementById('settingNoiseSupress') as HTMLInputElement | null;
+    const echo_cb = document.getElementById('settingEchoCancellation') as HTMLInputElement | null;
+    const voice_trig_cb = document.getElementById('settingVoiceTrigger') as HTMLInputElement | null;
+    const flip_cb = document.getElementById('settingFlipWebcam') as HTMLInputElement | null;
+    const blur_cb = document.getElementById('settingBlurWebcam') as HTMLInputElement | null;
+    const hide_dupe_cb = document.getElementById(
+        'settingsappearancehidedupename',
+    ) as HTMLInputElement | null;
+
+    if (noise_cb) {
+        noise_cb.onchange = () => {
+            settings.setAudioNoiseSuppress(noise_cb.checked);
+            app.updateDeviceState();
+        };
+    }
+    if (echo_cb) {
+        echo_cb.onchange = () => {
+            settings.setAudioEchoCancel(echo_cb.checked);
+            app.updateDeviceState();
+        };
+    }
+    if (voice_trig_cb) {
+        voice_trig_cb.onchange = () => {
+            settings.setDetectTalking(voice_trig_cb.checked);
+        };
+    }
+    if (flip_cb) {
+        flip_cb.onchange = () => {
+            settings.setWebcamFlip(flip_cb.checked);
+        };
+    }
+    if (blur_cb) {
+        blur_cb.onchange = () => {
+            settings.setBlurUser(blur_cb.checked);
+        };
+    }
+    if (hide_dupe_cb) {
+        hide_dupe_cb.onchange = () => {
+            settings.setHideDuplicateName(hide_dupe_cb.checked);
+            const active_id = app.getActiveTab();
+            if (active_id) {
+                app.getClient(active_id)?.populateRoom();
+            }
+        };
+    }
+
+    const voice_vol_slider = document.getElementById(
+        'settingsvoicetriggervolume',
+    ) as HTMLInputElement | null;
+    const voice_vol_out = document.getElementById('settingsvoicetriggervolumeoutput');
+    if (voice_vol_slider) {
+        voice_vol_slider.oninput = () => {
+            const val = parseFloat(voice_vol_slider.value);
+            settings.setDetectTalkingLevel(val);
+            if (voice_vol_out) {
+                voice_vol_out.textContent = `${Math.round(val * 100)}%`;
+            }
+        };
+    }
+
+    const sfx_slider = document.getElementById('settingssfxvolume') as HTMLInputElement | null;
+    const sfx_out = document.getElementById('settingssfxvolumeoutput');
+    if (sfx_slider) {
+        sfx_slider.oninput = () => {
+            const pct = parseFloat(sfx_slider.value);
+            settings.setSfxVolume(pct / 100);
+            if (sfx_out) {
+                sfx_out.textContent = `${Math.round(pct)}%`;
+            }
+        };
+    }
+
+    const bind_output_slider = (slider_id: string, out_id: string): void => {
+        const slider = document.getElementById(slider_id) as HTMLInputElement | null;
+        const out = document.getElementById(out_id);
+        if (!slider || !out) return;
+        const sync = () => {
+            out.textContent = `${slider.value}${out.dataset.postfix ?? ''}`;
+        };
+        slider.oninput = sync;
+        sync();
+    };
+    bind_output_slider('settingbitrate', 'settingbitrateoutput');
+    bind_output_slider('settingsstreamresolution', 'settingsstreamresolutionoutput');
+    bind_output_slider('settingsstreamrate', 'settingsstreamrateoutput');
+
+    const sync_all_inputs = (): void => {
+        set_custom_select_value('settingstheme', settings.getTheme());
+        const saved_font = settings.getFont();
+        if (saved_font) {
+            set_custom_select_value('settingsfont', saved_font);
+            document.body.style.fontFamily = saved_font;
+        }
+        if (noise_cb) noise_cb.checked = settings.getAudioNoiseSuppress();
+        if (echo_cb) echo_cb.checked = settings.getAudioEchoCancel();
+        if (voice_trig_cb) voice_trig_cb.checked = settings.getDetectTalking();
+        if (flip_cb) flip_cb.checked = settings.getWebcamFlip();
+        if (blur_cb) blur_cb.checked = settings.getBlurUser();
+        if (hide_dupe_cb) hide_dupe_cb.checked = settings.getHideDuplicateName();
+        if (voice_vol_slider) {
+            const lvl = settings.getDetectTalkingLevel();
+            voice_vol_slider.value = String(lvl);
+            if (voice_vol_out) voice_vol_out.textContent = `${Math.round(lvl * 100)}%`;
+        }
+        if (sfx_slider) {
+            const pct = Math.round(settings.getSfxVolume() * 100);
+            sfx_slider.value = String(pct);
+            if (sfx_out) sfx_out.textContent = `${pct}%`;
+        }
+
+    };
+    settings_btn.onclick = () => {
+        const is_open = popup.style.display !== 'none';
+        if (is_open) {
+            popup.style.display = 'none';
+        } else {
+            sync_all_inputs();
+            void refresh_media_devices();
+            popup.style.display = '';
+        }
+    };
+    if (close_btn) {
+        close_btn.onclick = () => {
+            popup.style.display = 'none';
+        };
+    }
+    const initial_font = settings.getFont();
+    if (initial_font) {
+        document.body.style.fontFamily = initial_font;
+    }
+}

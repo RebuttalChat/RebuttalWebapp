@@ -1,8 +1,8 @@
 @use "theme" with (
-$col1: lavender,
-$col2: lightcyan,
-$highlight: lightpink,
-$iconsize: 32px,
+    $col1: lavender,
+    $col2: lightcyan,
+    $highlight: lightpink,
+    $iconsize: 32px,
 );
 
 @use "include/app";
@@ -10,21 +10,25 @@ $iconsize: 32px,
 @use "include/custom-select";
 @use "include/settings";
 @use "include/client";
+@use "include/window";
 
 
 body {
     font-family: 'Brush Script MT', cursive;
 }
 
-.room:hover{
+.room:hover {
     background-color: lightpink;
 }
-.user:hover{
+
+.user:hover {
     background-color: lightpink;
 }
-.contextmenuitem:hover{
+
+.contextmenuitem:hover {
     background-color: lightpink;
 }
-.message:hover{
+
+.message:hover {
     background-color: lightgreen;
 }
