@@ -1,7 +1,6 @@
 /* eslint-disable @typescript-eslint/no-unsafe-call */
 /* eslint-disable @typescript-eslint/no-unsafe-member-access */
 import { RebuttalClientInternal, VideoPayload } from "./types";
-import * as QRCode from 'qrcode';
 import { checker } from 'rebuttal-protocol/checker';
 import { any_stc_packet } from "rebuttal-protocol/iface/all.iface";
 import { parse_video_content_by_mid, stamp_video_content_by_mid } from "./sdp_content";
@@ -252,18 +251,11 @@ export function handle_message(client: RebuttalClientInternal,
         }
             return
         case "updateGroups": {
-            client.setServerGroups(Object.keys(packet.groups));
+            client.setServerGroups(packet.groups);
         }
             return
         case 'invite': {
-            const url = client.getServerURL();
-            const invite_url = 'https://' + url.hostname + (url.port ? ':' + url.port : '') + '/?invite=' + packet.invite_code
-            client.el.invite_user_reply.textContent = invite_url;
-
-            client.el.invite_user_reply.onclick = () => {
-                navigator.clipboard.writeText(invite_url).then(() => { }, () => { });
-            }
-            QRCode.toCanvas(client.el.invite_qr_code, invite_url).catch((err) => { console.log("Unable to generate QR code " + err) });
+            client.onInviteCode(packet.invite_code);
         }
             return
         case 'sendMessage': {

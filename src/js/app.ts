@@ -20,6 +20,7 @@ import { create_client } from "./client";
 import { parser } from "./parser";
 import { create_sound_reader } from "./sound_reader";
 import { init_settings_ui } from "./settings_ui";
+import { init_server_settings_ui } from "./server_settings_ui";
 
 export function create_app(no_init = false) {
     // Functions in Internal app should not be called from outside and are intended ONLY to assist readability and deduplication
@@ -690,19 +691,7 @@ export function create_app(no_init = false) {
         },
         init: function () {
             init_settings_ui(this, this.el.settings_img, themes);
-            this.el.server_settings_img.onclick = () => {
-                const srv_popup = document.getElementById('popupserver');
-                if (srv_popup) {
-                    srv_popup.style.display = srv_popup.style.display === 'none' ? '' : 'none';
-                }
-            };
-            const srv_close = document.getElementById('serverclose');
-            if (srv_close) {
-                srv_close.onclick = () => {
-                    const srv_popup = document.getElementById('popupserver');
-                    if (srv_popup) srv_popup.style.display = 'none';
-                };
-            }
+            init_server_settings_ui(this, this.el.server_settings_img);
             this.setTheme(this.getSettings().getTheme());
             this.setSoundTheme(this.getSettings().getSoundTheme());
             this.el.fullscreen_div.onclick = () => { this.closeFullscreen() };

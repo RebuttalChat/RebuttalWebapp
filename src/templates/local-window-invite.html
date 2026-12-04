@@ -1,0 +1,14 @@
+<div class="window-vstack">
+    <div class="window-field">
+        <label class="window-label" for="{{client}}-local-invite-group">Assign to Group</label>
+        <select id="{{client}}-local-invite-group"></select>
+    </div>
+    <div id="{{client}}-local-invite-result" class="window-section" style="display: none;">
+        <div class="window-section-title">Invite Link (click to copy)</div>
+        <div class="window-section-body">
+            <div id="{{client}}-local-invite-url" class="window-text window-text-monospace" style="cursor: pointer;"
+                title="Click to copy invite link"></div>
+            <canvas id="{{client}}-local-invite-qr" style="align-self: center;"></canvas>
+        </div>
+    </div>
+</div>

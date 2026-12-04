@@ -9,10 +9,12 @@ import {
     type v1_shared_message_ephemeral,
     type v1_shared_message_real,
     type v1_shared_message_update,
-    type v1_shared_context_menu_collection
+    type v1_shared_context_menu_collection,
+    type v1_shared_groups_list,
+    type v1_shared_group_change
 } from 'rebuttal-protocol/iface/v1/shared.iface';
 import { any_cts_packet } from 'rebuttal-protocol/iface/all.iface';
-import { type WindowManager } from './window';
+import { type WindowManager } from './windows';
 
 export type MediaContentRole = "main" | "slides";
 
@@ -276,8 +278,8 @@ export interface RebuttalClient {
     getLogin(): string, // Get the email address used to log the user in
     getUserPermissions(): string[], // List of permissions the server has told us we have
     setUserPermissions(permissions: string[]),
-    getServerGroups(): string[],
-    setServerGroups(groups: string[]),
+    getContextMenuPermissions(): string[],
+    setServerGroups(groups: v1_shared_groups_list),
 
     getRoom(roomid: RoomUUID): v1_shared_room | null,
     getRoomList(): v1_shared_room[],
@@ -291,6 +293,11 @@ export interface RebuttalClient {
     setCurrentView(room: RoomUUID): void,
     getCurrentVoiceRoom(): v1_shared_room | null,
     setCurrentVoiceRoom(room: RoomUUID | null),
+    getServerGroups(): v1_shared_groups_list,
+    setServerGroups(groups: v1_shared_groups_list): void,
+    onInviteCode(invite_code: string): void,
+    getWindowManager(): WindowManager | null,
+
     get_connection_id(): ConnUUID,
 
     isShowingPopup(): boolean,
@@ -370,6 +377,16 @@ export interface Sender {
     golive: (livestate: boolean, livelabel: string) => void,
     remove_message: (roomid: RoomUUID, messageid: number) => void,
     window_input: (windowid: string, inputid: string, value: string, allinputs: { [key: string]: string }) => void,
+    update_room: (roomid: RoomUUID, roomName: string) => void,
+    remove_room: (roomid: RoomUUID) => void,
+    update_user: (userid: UserUUID, userName: string) => void,
+    remove_user: (touserid: UserUUID, withvengence: boolean) => void,
+    set_user_group: (userid: UserUUID, groupName: string) => void,
+    server_mute: (userid: UserUUID, suppress: boolean) => void,
+    create_group: (groupName: string) => void,
+    update_group: (groupName: string, changes: v1_shared_group_change[]) => void,
+    remove_group: (groupName: string) => void,
+
 }
 
 // A Super-type with extra storage. Used similar to private members in other languages
@@ -397,7 +414,7 @@ export type RebuttalClientInternal = RebuttalClient & {
     user_friendly_name: string,
     user_email: string,
     user_permissions: string[],
-    server_group_names: string[],
+    server_groups: v1_shared_groups_list,
     i_am_watching: UserUUID[],
     watching_me: UserUUID[],
     peer_connection: Map<UserUUID, RTCPeerConnection>,
@@ -418,9 +435,8 @@ export type RebuttalClientInternal = RebuttalClient & {
     remote_video_roles: Map<UserUUID, Map<string, MediaContentRole>>,
     local_video_transceivers: Map<UserUUID, { main?: RTCRtpTransceiver; slides?: RTCRtpTransceiver }>,
     remote_device_state: Map<UserUUID, { audio: boolean; video: boolean }>
-    custom_window_mgr: WindowManager | null,
+    window_mgr: WindowManager | null,
     get_local_video_roles_by_mid(userid: UserUUID, pc: RTCPeerConnection): Map<string, MediaContentRole>,
-    bind_message_context_menu(target: HTMLElement, message: v1_shared_message_real),
     ensureImpoliteVideoTransceiver(userid: UserUUID, role: MediaContentRole, remote_requested: boolean): Promise<void>,
 
     updateAutocomplete(userlist: v1_shared_user[] | null),
@@ -435,7 +451,6 @@ export type RebuttalClientInternal = RebuttalClient & {
 
     popup_change_message(message: v1_shared_message_real),
     has_perm(perm: string): boolean,
-    populate_context_menu(type: v1_shared_context_type, id: string): ContextMenuItem[],
     reconstitute(template: string, values: ReconstituteValues): HTMLElement,
     get_or_reconstitute(id: string, template: string, values: ReconstituteValues): HTMLElement,
     init: () => void,

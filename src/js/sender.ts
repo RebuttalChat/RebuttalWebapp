@@ -2,9 +2,10 @@ import { type any_cts_packet } from "rebuttal-protocol/iface/all.iface";
 import {
     type RoomUUID,
     type UserUUID,
-    v1_shared_context_type,
-    v1_shared_message_ephemeral,
-    v1_shared_message_update
+    type v1_shared_context_type,
+    type v1_shared_group_change,
+    type v1_shared_message_ephemeral,
+    type v1_shared_message_update
 } from "rebuttal-protocol/iface/v1/shared.iface";
 import { type Sender, type VideoPayload } from "./types";
 
@@ -71,6 +72,34 @@ export function create_sender(): Sender {
         window_input(windowid: string, inputid: string, value: string, allinputs: { [key: string]: string }) {
             this.packet({ type: 'windowinput', windowid, inputid, value, allinputs });
         },
+        update_room: function (roomid: RoomUUID, room_name: string) {
+            this.packet({ type: 'updateroom', roomid, roomName: room_name });
+        },
+        remove_room: function (roomid: RoomUUID) {
+            this.packet({ type: 'removeroom', roomid });
+        },
+        update_user: function (userid: UserUUID, user_name: string) {
+            this.packet({ type: 'updateuser', userid, userName: user_name });
+        },
+        remove_user: function (touserid: UserUUID, withvengence: boolean) {
+            this.packet({ type: 'removeuser', touserid, withvengence });
+        },
+        set_user_group: function (userid: UserUUID, group_name: string) {
+            this.packet({ type: 'setusergroup', userid, groupName: group_name });
+        },
+        server_mute: function (userid: UserUUID, suppress: boolean) {
+            this.packet({ type: 'servermute', userid, suppress });
+        },
+        create_group: function (group_name: string) {
+            this.packet({ type: 'creategroup', groupName: group_name });
+        },
+        update_group: function (group_name: string, changes: v1_shared_group_change[]) {
+            this.packet({ type: 'updategroup', groupName: group_name, changes });
+        },
+        remove_group: function (group_name: string) {
+            this.packet({ type: 'removegroup', groupName: group_name });
+        },
+
 
     }
 }

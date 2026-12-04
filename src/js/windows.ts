@@ -1,3 +1,4 @@
+import * as QRCode from 'qrcode';
 import {
     type v1_shared_custom_window,
     type v1_shared_ui_button,
@@ -7,6 +8,12 @@ import { type RebuttalClientInternal } from './types';
 
 import template_overlay from '../templates/window-overlay.html';
 import template_selector from '../templates/window-selector.html';
+import template_edit_message from '../templates/local-window-edit-message.html';
+import template_create_room from '../templates/local-window-create-room.html';
+import template_invite from '../templates/local-window-invite.html';
+import template_rename_room from '../templates/local-window-rename-room.html';
+import template_user_group from '../templates/local-window-user-group.html';
+import template_confirm from '../templates/local-window-confirm.html';
 
 interface CustomWindowEntry {
     window: v1_shared_custom_window;
@@ -14,13 +21,54 @@ interface CustomWindowEntry {
     unread_update: boolean;
 }
 
-export interface WindowManager {
-    present(window: v1_shared_custom_window): void;
-    close(windowid: string): void;
-    hide_overlay(): void;
+export interface LocalWindowAction {
+    label: string;
+    style?: 'default' | 'suggested' | 'destructive';
+    closeWindow?: boolean;
+    onClick: () => void;
 }
 
-export function create_custom_window_manager(
+export interface LocalWindowSpec {
+    title: string;
+    width?: number;
+    body: HTMLElement;
+    actions?: LocalWindowAction[];
+}
+
+export interface WindowManager {
+    present(window: v1_shared_custom_window): void;
+    present_local(spec: LocalWindowSpec): void;
+    close(windowid: string): void;
+    hide_overlay(): void;
+
+    open_edit_message(current_text: string, on_save: (new_text: string) => void): void;
+    open_create_room(
+        default_position: number,
+        on_create: (name: string, room_type: 'text' | 'voice', position: number) => void,
+    ): void;
+    open_create_invite(
+        groups: string[],
+        on_request_invite: (group_name: string) => void,
+    ): void;
+    set_invite_result(invite_url: string): void;
+
+    open_rename_room(current_name: string, on_rename: (new_name: string) => void): void;
+    open_set_user_group(
+        user_name: string,
+        groups: string[],
+        on_apply: (group_name: string) => void,
+    ): void;
+    open_confirm(
+        title: string,
+        prompt: string,
+        confirm_label: string,
+        on_confirm: (checked: boolean) => void,
+        checkbox_label?: string,
+    ): void;
+
+}
+
+export function create_window_manager(
     client: RebuttalClientInternal,
 ): WindowManager {
     const windows = new Map<string, CustomWindowEntry>();
@@ -35,7 +83,11 @@ export function create_custom_window_manager(
     let actions_bar: HTMLElement | null = null;
     let sidebar_list_el: HTMLDivElement | null = null;
 
-    function ensure_overlay(): void {
+    let active_invite_result_box: HTMLElement | null = null;
+    let active_invite_url_el: HTMLElement | null = null;
+    let active_invite_canvas: HTMLCanvasElement | null = null;
+
+    function ensure_overlay_dom(): void {
         if (backdrop_el && backdrop_el.parentElement === client.el.core_view) {
             return;
         }
@@ -81,8 +133,8 @@ export function create_custom_window_manager(
         bell_btn.classList.toggle('muted', !auto_focus);
         bell_btn.textContent = auto_focus ? '🔔' : '🔕';
         bell_btn.title = auto_focus
-            ? 'Popup when updated'
-            : 'Do not popup';
+            ? 'Auto-focus when updated'
+            : "Updates muted (won't steal focus)";
     }
 
     function rebuild_sidebar_rows(): void {
@@ -132,6 +184,9 @@ export function create_custom_window_manager(
 
     function hide_overlay(): void {
         active_window_id = null;
+        active_invite_result_box = null;
+        active_invite_url_el = null;
+        active_invite_canvas = null;
         if (backdrop_el) {
             backdrop_el.style.display = 'none';
         }
@@ -156,7 +211,7 @@ export function create_custom_window_manager(
         const entry = windows.get(windowid);
         if (!entry) return;
 
-        ensure_overlay();
+        ensure_overlay_dom();
         if (!backdrop_el || !card_el || !title_el || !body_host || !actions_bar) return;
 
         entry.unread_update = false;
@@ -168,13 +223,16 @@ export function create_custom_window_manager(
         rebuild_sidebar_rows();
 
         title_el.textContent = entry.window.title;
+        if (bell_btn) {
+            bell_btn.style.display = '';
+        }
         sync_bell_button(entry.auto_focus);
 
         const clamped_width = Math.min(860, Math.max(320, entry.window.width ?? 460));
         card_el.style.width = `${clamped_width}px`;
 
-        body_host.innerHTML = '';
-        actions_bar.innerHTML = '';
+        body_host.replaceChildren();
+        actions_bar.replaceChildren();
 
         const getters = new Map<string, () => string>();
         const collect_all = (): { [key: string]: string } => {
@@ -204,6 +262,337 @@ export function create_custom_window_manager(
         backdrop_el.style.display = 'flex';
     }
 
+    function present_local(spec: LocalWindowSpec): void {
+        ensure_overlay_dom();
+        if (!backdrop_el || !card_el || !title_el || !body_host || !actions_bar) return;
+
+        active_window_id = null;
+        for (const el of client.el.room_list.querySelectorAll('.plugin-window-selector.selected')) {
+            el.classList.remove('selected');
+        }
+
+        title_el.textContent = spec.title;
+        if (bell_btn) {
+            bell_btn.style.display = 'none';
+        }
+
+        const clamped_width = Math.min(860, Math.max(320, spec.width ?? 440));
+        card_el.style.width = `${clamped_width}px`;
+
+        body_host.replaceChildren(spec.body);
+        actions_bar.replaceChildren();
+        const actions = spec.actions ?? [];
+        if (actions.length > 0) {
+            for (const act of actions) {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.textContent = act.label;
+                btn.className = 'window-btn window-btn-' + (act.style ?? 'default');
+                btn.onclick = () => {
+
+                    act.onClick();
+                    if (act.closeWindow) {
+                        hide_overlay();
+                    }
+                };
+                actions_bar.appendChild(btn);
+            }
+            actions_bar.style.display = 'flex';
+        } else {
+            actions_bar.style.display = 'none';
+        }
+        backdrop_el.style.display = 'flex';
+    }
+    function open_edit_message(
+        current_text: string,
+        on_save: (new_text: string) => void,
+    ): void {
+        const body = client.reconstitute(template_edit_message, {
+            client: client.connection_id,
+        });
+        const textarea = body.querySelector<HTMLTextAreaElement>('textarea'); if (textarea) {
+            textarea.value = current_text;
+        }
+        const commit = () => {
+            if (!textarea) return;
+            on_save(textarea.value);
+            hide_overlay();
+        };
+        if (textarea) {
+            textarea.onkeydown = (e: KeyboardEvent) => {
+                if (e.key === 'Enter' && !e.shiftKey) {
+                    e.preventDefault();
+                    commit();
+                } else if (e.key === 'Escape') {
+                    e.preventDefault();
+                    hide_overlay();
+                }
+            };
+        }
+        present_local({
+            title: 'Edit Message',
+            width: 460,
+            body,
+            actions: [
+                {
+                    label: 'Cancel',
+                    style: 'default',
+                    closeWindow: true,
+                    onClick: () => { },
+                },
+                {
+                    label: 'Save',
+                    style: 'suggested',
+                    closeWindow: false,
+                    onClick: commit,
+                },
+            ],
+        });
+        textarea?.focus();
+    }
+    function open_create_room(
+        default_position: number,
+        on_create: (name: string, room_type: 'text' | 'voice', position: number) => void,
+    ): void {
+        const body = client.reconstitute(template_create_room, {
+            client: client.connection_id,
+        });
+        const name_input = body.querySelector<HTMLInputElement>('input[type="text"]'); const type_select = body.querySelector('select');
+        const pos_input = body.querySelector<HTMLInputElement>('input[type="number"]'); if (pos_input) {
+            pos_input.value = String(default_position);
+        }
+        const commit = () => {
+            const name = name_input?.value.trim() ?? '';
+            if (!name) return;
+            const room_type = type_select?.value === 'voice' ? 'voice' : 'text';
+            const pos = pos_input ? parseInt(pos_input.value, 10) || 0 : default_position;
+            on_create(name, room_type, pos);
+            hide_overlay();
+        };
+        if (name_input) {
+            name_input.onkeydown = (e: KeyboardEvent) => {
+                if (e.key === 'Enter') {
+                    e.preventDefault();
+                    commit();
+                }
+            };
+        }
+        present_local({
+            title: 'Create Room',
+            width: 420,
+            body,
+            actions: [
+                {
+                    label: 'Cancel',
+                    style: 'default',
+                    closeWindow: true,
+                    onClick: () => { },
+                },
+                {
+                    label: 'Create',
+                    style: 'suggested',
+                    closeWindow: false,
+                    onClick: commit,
+                },
+            ],
+        });
+        name_input?.focus();
+    }
+    function open_create_invite(
+        groups: string[],
+        on_request_invite: (group_name: string) => void,
+    ): void {
+        const body = client.reconstitute(template_invite, {
+            client: client.connection_id,
+        });
+        const group_select = body.querySelector('select');
+        active_invite_result_box = body.querySelector('.window-section');
+        active_invite_url_el = body.querySelector('.window-text-monospace');
+        active_invite_canvas = body.querySelector('canvas');
+        if (group_select) {
+            for (const g of groups) {
+                const opt = document.createElement('option');
+                opt.value = g;
+                opt.textContent = g;
+                group_select.appendChild(opt);
+            }
+        }
+        present_local({
+            title: 'Create User Invite',
+            width: 440,
+            body,
+            actions: [
+                {
+                    label: 'Close',
+                    style: 'default',
+                    closeWindow: true,
+                    onClick: () => { },
+                },
+                {
+                    label: 'Generate Invite',
+                    style: 'suggested',
+                    closeWindow: false,
+                    onClick: () => {
+                        const chosen = group_select?.value ?? '';
+                        if (chosen) {
+                            on_request_invite(chosen);
+                        }
+                    },
+                },
+            ],
+        });
+    }
+    function set_invite_result(invite_url: string): void {
+        if (!active_invite_result_box || !active_invite_url_el || !active_invite_canvas) {
+            return;
+        }
+        active_invite_result_box.style.display = '';
+        active_invite_url_el.textContent = invite_url;
+        active_invite_url_el.onclick = () => {
+            void navigator.clipboard.writeText(invite_url);
+        };
+        // eslint-disable-next-line @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-member-access
+        QRCode.toCanvas(active_invite_canvas, invite_url).catch((err) => {
+            console.log('Unable to generate QR code ' + err);
+        });
+    }
+    function open_rename_room(
+        current_name: string,
+        on_rename: (new_name: string) => void,
+    ): void {
+        const body = client.reconstitute(template_rename_room, {
+            client: client.connection_id,
+        });
+        const input = body.querySelector<HTMLInputElement>('input[type="text"]'); if (input) {
+            input.value = current_name;
+        }
+        const commit = () => {
+            const next = input?.value.trim() ?? '';
+            if (!next) return;
+            on_rename(next);
+            hide_overlay();
+        };
+        if (input) {
+            input.onkeydown = (e: KeyboardEvent) => {
+                if (e.key === 'Enter') {
+                    e.preventDefault();
+                    commit();
+                }
+            };
+        }
+        present_local({
+            title: 'Rename Room',
+            width: 400,
+            body,
+            actions: [
+                {
+                    label: 'Cancel',
+                    style: 'default',
+                    closeWindow: true,
+                    onClick: () => { },
+                },
+                {
+                    label: 'Rename',
+                    style: 'suggested',
+                    closeWindow: false,
+                    onClick: commit,
+                },
+            ],
+        });
+        input?.focus();
+    }
+    function open_set_user_group(
+        user_name: string,
+        groups: string[],
+        on_apply: (group_name: string) => void,
+    ): void {
+        const body = client.reconstitute(template_user_group, {
+            client: client.connection_id,
+        });
+        const text = body.querySelector('.window-text');
+        const select = body.querySelector('select');
+        if (text) {
+            text.textContent = 'Assign group for ' + user_name + ':';
+        }
+
+        if (select) {
+            for (const g of groups) {
+                const opt = document.createElement('option');
+                opt.value = g;
+                opt.textContent = g;
+                select.appendChild(opt);
+            }
+        }
+        present_local({
+            title: 'Set User Group',
+            width: 400,
+            body,
+            actions: [
+                {
+                    label: 'Cancel',
+                    style: 'default',
+                    closeWindow: true,
+                    onClick: () => { },
+                },
+                {
+                    label: 'Apply',
+                    style: 'suggested',
+                    closeWindow: true,
+                    onClick: () => {
+                        if (select?.value) {
+                            on_apply(select.value);
+                        }
+                    },
+                },
+            ],
+        });
+    }
+    function open_confirm(
+        title: string,
+        prompt: string,
+        confirm_label: string,
+        on_confirm: (checked: boolean) => void,
+        checkbox_label?: string,
+    ): void {
+        const body = client.reconstitute(template_confirm, {
+            client: client.connection_id,
+        });
+        const text = body.querySelector<HTMLElement>('.window-text');
+        if (text) {
+            text.textContent = prompt;
+        }
+
+        const check_row = body.querySelector<HTMLElement>('.window-confirm-check-row');
+        const check_label = body.querySelector<HTMLElement>('.window-confirm-check-label');
+        const checkbox = body.querySelector<HTMLInputElement>('input[type="checkbox"]');
+        if (checkbox_label && check_row && check_label) {
+            check_label.textContent = checkbox_label;
+            check_row.style.display = '';
+        }
+
+        present_local({
+            title,
+            width: checkbox_label ? 420 : 400,
+            body,
+            actions: [
+                {
+                    label: 'Cancel',
+                    style: 'default',
+                    closeWindow: true,
+                    onClick: () => { },
+                },
+                {
+                    label: confirm_label,
+                    style: 'destructive',
+                    closeWindow: true,
+                    onClick: () => {
+                        on_confirm(checkbox?.checked ?? false);
+                    },
+                },
+            ],
+        });
+    }
+
     function build_button(
         spec: v1_shared_ui_button,
         emit_input: (inputid: string, value: string) => void,
@@ -211,7 +600,7 @@ export function create_custom_window_manager(
         const btn = document.createElement('button');
         btn.type = 'button';
         btn.textContent = spec.label;
-        btn.className = `window-btn window-btn-${spec.style ?? 'default'}`;
+        btn.className = 'window-btn window-btn-' + (spec.style ?? 'default');
         btn.onclick = () => {
             emit_input(spec.id, 'clicked');
             if (spec.closeWindow && active_window_id) {
@@ -220,7 +609,6 @@ export function create_custom_window_manager(
         };
         return btn;
     }
-
     function wrap_labeled(label?: string): HTMLDivElement {
         const box = document.createElement('div');
         box.className = 'window-field';
@@ -232,7 +620,6 @@ export function create_custom_window_manager(
         }
         return box;
     }
-
     function render_node(
         node: v1_shared_ui_node,
         getters: Map<string, () => string>,
@@ -242,7 +629,7 @@ export function create_custom_window_manager(
             case 'vstack': {
                 const div = document.createElement('div');
                 div.className = 'window-vstack';
-                if (node.spacing !== undefined) div.style.gap = `${node.spacing}px`;
+                if (node.spacing !== undefined) div.style.gap = String(node.spacing) + 'px';
                 for (const child of node.children) {
                     div.appendChild(render_node(child, getters, emit_input));
                 }
@@ -251,12 +638,13 @@ export function create_custom_window_manager(
             case 'hstack': {
                 const div = document.createElement('div');
                 div.className = 'window-hstack';
-                if (node.spacing !== undefined) div.style.gap = `${node.spacing}px`;
+                if (node.spacing !== undefined) div.style.gap = String(node.spacing) + 'px';
                 for (const child of node.children) {
                     div.appendChild(render_node(child, getters, emit_input));
                 }
                 return div;
             }
+
             case 'section': {
                 const outer = document.createElement('div');
                 outer.className = 'window-section';
@@ -282,7 +670,7 @@ export function create_custom_window_manager(
             }
             case 'text': {
                 const p = document.createElement('div');
-                p.className = `window-text window-text-${node.style ?? 'body'}`;
+                p.className = 'window-text window-text-' + (node.style ?? 'body');
                 p.textContent = node.content;
                 return p;
             }
@@ -291,8 +679,8 @@ export function create_custom_window_manager(
                 img.className = 'window-image';
                 img.src = node.url;
                 img.alt = '';
-                if (node.width) img.style.maxWidth = `${node.width}px`;
-                if (node.height) img.style.maxHeight = `${node.height}px`;
+                if (node.width) img.style.maxWidth = String(node.width) + 'px';
+                if (node.height) img.style.maxHeight = String(node.height) + 'px';
                 return img;
             }
 
@@ -483,5 +871,17 @@ export function create_custom_window_manager(
             focus_window(wid);
         }
     }
-    return { present, close, hide_overlay };
+    return {
+        present,
+        present_local,
+        close,
+        hide_overlay,
+        open_edit_message,
+        open_create_room,
+        open_create_invite,
+        set_invite_result,
+        open_rename_room,
+        open_set_user_group,
+        open_confirm,
+    };
 }

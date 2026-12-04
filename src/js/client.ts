@@ -1,7 +1,7 @@
 // Instance of types.ts RebuttalClient
 import { handle_message } from './protocol';
 import { create_sender } from './sender';
-import { ServerState, type RebuttalClientInternal, type RebuttalApp, FullscreenType, type ContextMenuItem, type ClientCredentials, type ConnUUID, MediaContentRole, type ContextMenu } from './types';
+import { ServerState, type RebuttalClientInternal, type RebuttalApp, FullscreenType, type ClientCredentials, type ConnUUID, MediaContentRole } from './types';
 import client_template from '../templates/client.html';
 import client_template_text_segment from '../templates/client-text-segment.html';
 import client_template_text_message from '../templates/client-text-message.html';
@@ -14,9 +14,18 @@ import client_template_lobby_user from '../templates/voice-lobby-user.html';
 import app_template_server_icon from '../templates/app_server_icon.html';
 import { drawBokehEffect, load } from '@tensorflow-models/body-pix';
 import * as tf from '@tensorflow/tfjs';
-import { type v1_shared_context_menu_collection, type RoomUUID, type UserUUID, type v1_shared_message_real, type v1_shared_room, type v1_shared_user, type v1_shared_context_type, type v1_shared_custom_window } from 'rebuttal-protocol/iface/v1/shared.iface';
+import { type v1_shared_context_menu_collection, type RoomUUID, type UserUUID, type v1_shared_message_real, type v1_shared_room, type v1_shared_user, type v1_shared_custom_window, type v1_shared_groups_list } from 'rebuttal-protocol/iface/v1/shared.iface';
 import { stamp_video_content_by_mid } from './sdp_content';
-import { create_custom_window_manager } from './window';
+import { create_window_manager, type WindowManager } from './windows';
+import {
+    bind_livestream_context_menu,
+    bind_message_context_menu,
+    bind_textroom_context_menu,
+    bind_user_context_menu,
+    bind_voiceroom_context_menu,
+} from './context_menus';
+import { refresh_server_settings_ui } from './server_settings_ui';
+
 
 console.log('Using TensorFlow backend: ', tf.getBackend());
 export function create_client(connection_id: ConnUUID, app: RebuttalApp, hostname: URL, credentials: ClientCredentials) {
@@ -106,7 +115,7 @@ export function create_client(connection_id: ConnUUID, app: RebuttalApp, hostnam
         user_friendly_name: "",
         user_email: "",
         user_permissions: [],
-        server_group_names: [],
+        server_groups: {},
         i_am_watching: [],
         watching_me: [],
         last_chat_y_pos: 0,
@@ -121,7 +130,7 @@ export function create_client(connection_id: ConnUUID, app: RebuttalApp, hostnam
         voluntary_voice_leave: false,
         voice_evicted_reason: null,
         pending_voice_room: null,
-        custom_window_mgr: null,
+        window_mgr: null,
         hostname,
         username: credentials.username,
         password: credentials.password,
@@ -242,21 +251,41 @@ export function create_client(connection_id: ConnUUID, app: RebuttalApp, hostnam
             this.user_permissions = data;
             this.updatePerms();
         },
+        getContextMenuPermissions(): string[] {
+            const perms = new Set<string>();
+            for (const items of this.context_menus.values()) {
+                for (const item of items) {
+                    if (item.permissionRequired && item.permissionRequired.trim().length > 0) {
+                        perms.add(item.permissionRequired.trim());
+                    }
+                }
+            }
+            return [...perms];
+        },
+
         updatePerms() {
             this.el.add_room_button.style.display = this.has_perm("createRoom") ? '' : 'none';
             this.el.add_user_button.style.display = this.has_perm("inviteUserAny") ? '' : 'none';
         },
-        getServerGroups: function (): string[] {
-            return this.server_group_names;
+        getServerGroups(): v1_shared_groups_list {
+            return this.server_groups;
         },
-        setServerGroups(groups: string[]) {
-            this.server_group_names = groups;
+        setServerGroups(groups: v1_shared_groups_list) {
+            this.server_groups = groups;
 
-            this.el.invite_user_groups.innerHTML = '';
-            for (const group_name of groups) {
+            this.el.invite_user_groups.replaceChildren();
+            for (const group_name of Object.keys(groups)) {
                 const option = this.reconstitute("<option value='{{value}}'>{{value}}</option>", { value: group_name });
                 this.el.invite_user_groups.appendChild(option);
             }
+            refresh_server_settings_ui();
+
+        },
+
+        onInviteCode(invite_code: string) {
+            const url = this.getServerURL();
+            const invite_url = `https://${url.hostname}${url.port ? ':' + url.port : ''}/?invite=${invite_code}`;
+            this.window_mgr?.set_invite_result(invite_url);
         },
         getRoom(roomid: RoomUUID): v1_shared_room | null {
             for (const room of this.room_list) {
@@ -653,7 +682,8 @@ export function create_client(connection_id: ConnUUID, app: RebuttalApp, hostnam
                 const curent_view_messages = this.messages.get(this.current_view);
                 if (curent_view_messages !== undefined) {
                     let previous_user_uuid: UserUUID | null = null;
-                    for (const segment_key of curent_view_messages.keys()) {
+                    const sorted_segment_keys = [...curent_view_messages.keys()].sort((a, b) => a - b);
+                    for (const segment_key of sorted_segment_keys) {
                         const segment_div = this.get_or_reconstitute(
                             this.connection_id + '-text-segment-' + segment_key,
                             client_template_text_segment,
@@ -671,7 +701,6 @@ export function create_client(connection_id: ConnUUID, app: RebuttalApp, hostnam
                                 const message_user_text = <HTMLElement>message_div.getElementsByClassName('messageusertext')[0];
                                 const message_user_image = <HTMLImageElement>message_div.getElementsByClassName('messageavatar')[0];
                                 const message_message = <HTMLSpanElement>message_div.getElementsByClassName('messagemessage')[0];
-                                const message_user = <HTMLSpanElement>message_div.getElementsByClassName('messageuser')[0];
                                 const message_url = <HTMLLinkElement>message_div.getElementsByClassName('messageurl')[0];
                                 const message_img = <HTMLImageElement>message_div.getElementsByClassName('messageimg')[0];
 
@@ -707,7 +736,7 @@ export function create_client(connection_id: ConnUUID, app: RebuttalApp, hostnam
                                     message_user_text.textContent = username + ":";
                                     if ('text' in message) {
                                         message_message.innerHTML = this.getApp().getParser().parse(message.text).innerHTML;
-                                        this.bind_message_context_menu(message_div, message);
+                                        bind_message_context_menu(this, message_div, message);
                                     }
 
                                     if (message.url) {
@@ -728,16 +757,16 @@ export function create_client(connection_id: ConnUUID, app: RebuttalApp, hostnam
                                     }
                                 }
                                 if (this.getApp().getSettings().getHideDuplicateName()) {
-                                    if (previous_user_uuid === message.userid) {
-                                        message_user.style.opacity = "0.0";
-                                        previous_user_uuid = message.userid;
-                                    }
+                                    const hide_sender = previous_user_uuid === message.userid;
+                                    message_user_text.style.opacity = hide_sender ? "0.0" : "";
+                                    message_user_image.style.opacity = hide_sender ? "0.0" : "";
+                                    previous_user_uuid = message.userid;
                                 }
+
                             }
                         }
 
                         this.el.text_chat_scroller.appendChild(segment_div);
-
                     }
                     if (this.el.text_chat_scroller.clientHeight >= this.el.text_chat_scroller.scrollHeight) {
                         console.log("Not a full screen of text yet...");
@@ -779,13 +808,33 @@ export function create_client(connection_id: ConnUUID, app: RebuttalApp, hostnam
             }
         },
         populateRoomList() {
-            for (const room of this.room_list) {
+            /* Remove rows no longer in room list */
+            const valid_ids = new Set(
+                this.room_list.map((r) => `${this.connection_id}-room-${r.id}-selector`),
+            );
+            for (const child of [...this.el.room_list.querySelectorAll('.room-selector:not(.plugin-window-selector)')]) {
+                if (!valid_ids.has(child.id)) {
+                    child.remove();
+                }
+            }
+            if (this.current_view && !this.room_list.some((r) => r.id === this.current_view)) {
+                this.current_view = null;
+            }
+            /* Sort by position, then name */
+            const sorted_rooms = [...this.room_list].sort(
+                (a, b) => a.position - b.position || a.name.localeCompare(b.name),
+            );
+            const plugin_list = this.el.room_list.querySelector('.plugin-window-list');
+
+            for (const room of sorted_rooms) {
                 if (room.type == 'text' && this.current_view == null) {
                     this.setCurrentView(room.id);
                     return; // We'll return after the current view is set
                 }
 
-                const room_label = this.get_or_reconstitute(this.connection_id + "-room-" + room.id + "-selector", client_template_room_selector,
+                const room_label = this.get_or_reconstitute(
+                    this.connection_id + "-room-" + room.id + "-selector",
+                    client_template_room_selector,
                     {
                         roomid: room.id,
                         roomname: room.name,
@@ -799,46 +848,21 @@ export function create_client(connection_id: ConnUUID, app: RebuttalApp, hostnam
                     room_label.classList.remove("selected");
                 }
 
-                room_label.onclick = () => { this.setCurrentView(room.id) };
+                room_label.onclick = () => { this.setCurrentView(room.id); };
                 (<HTMLDivElement>room_label.getElementsByClassName("room-selector-text")[0]).textContent = room.name;
 
-
-                room_label.oncontextmenu = (e) => {
-                    e.preventDefault();
-                    const list = this.populate_context_menu(
-                        room.type === 'voice' ? 'voiceroom' : 'textroom',
-                        room.id
-                    );
-                    if (room.type === 'voice') {
-                        if (room.id === this.current_voice) {
-                            list.push({
-                                text: "Leave chat",
-                                class: "",
-                                callback: () => {
-                                    this.voluntary_voice_leave = true;
-                                    this.send.leave_room();
-                                }
-                            });
-                        } else {
-                            list.push({
-                                text: "Join chat",
-                                class: "",
-                                callback: () => {
-                                    this.pending_voice_room = room.id;
-                                    this.send.join_room(room.id);
-                                }
-                            });
-                        }
-                    }
-                    this.getApp().show_context_menu(list, e);
-                };
-
-                if (room_label.parentElement != this.el.room_list) {
-                    this.el.room_list.appendChild(room_label);
+                if (room.type === 'voice') {
+                    bind_voiceroom_context_menu(this, room_label, room);
+                } else {
+                    bind_textroom_context_menu(this, room_label, room);
                 }
 
+                if (plugin_list) {
+                    this.el.room_list.insertBefore(room_label, plugin_list);
+                } else {
+                    this.el.room_list.appendChild(room_label);
+                }
             }
-
         },
         populateVoiceLobby(room: v1_shared_room) {
             this.el.voice_view.replaceChildren();
@@ -897,13 +921,7 @@ export function create_client(connection_id: ConnUUID, app: RebuttalApp, hostnam
                             name.textContent = full_user.name;
                         }
 
-                        row.oncontextmenu = (e: MouseEvent) => {
-                            e.preventDefault();
-                            const menu_list = this.populate_context_menu('user', full_user.id);
-                            if (menu_list.length > 0) {
-                                this.getApp().show_context_menu(menu_list, e);
-                            }
-                        };
+                        bind_user_context_menu(this, row, full_user);
 
                         list.insertBefore(row, more);
                     }
@@ -939,6 +957,14 @@ export function create_client(connection_id: ConnUUID, app: RebuttalApp, hostnam
             return seg_id;
         },
         populateUserList() {
+            const valid_ids = new Set(
+                this.user_list.map((u) => `${this.connection_id}-user-${u.id}-selector`),
+            );
+            for (const child of [...this.el.user_list.querySelectorAll('.user-selector')]) {
+                if (!valid_ids.has(child.id)) {
+                    child.remove();
+                }
+            }
             for (const user of this.user_list) {
                 const user_label = this.get_or_reconstitute(
                     this.connection_id + "-user-" + user.id + "-selector",
@@ -956,13 +982,7 @@ export function create_client(connection_id: ConnUUID, app: RebuttalApp, hostnam
                     user_img.src = user.avatar;
                 }
 
-                user_label.oncontextmenu = (e: MouseEvent) => {
-                    e.preventDefault();
-                    const list = this.populate_context_menu('user', user.id);
-                    if (list.length > 0) {
-                        this.getApp().show_context_menu(list, e);
-                    }
-                };
+                bind_user_context_menu(this, user_label, user);
 
                 if (user_label.parentElement != this.el.user_list) {
                     this.el.user_list.appendChild(user_label);
@@ -1038,47 +1058,14 @@ export function create_client(connection_id: ConnUUID, app: RebuttalApp, hostnam
                     if (live_stream_media) {
                         void livestream_video.play().catch(() => { });
                     }
-
-                    livestream_container.oncontextmenu = (e) => {
-                        e.preventDefault();
-                        const list = this.populate_context_menu('livestream', user.id);
-                        if (!is_me) {
-                            list.push({
-                                text: 'Stop watching',
-                                callback: () => {
-                                    console.log("Stop watching " + user.id);
-                                    this.setWatching(user.id, false);
-                                },
-                                class: 'contextstopstream'
-                            });
-                        }
-                        list.push({
-                            text: 'Fullscreen',
-                            callback: () => {
-                                this.getApp().setFullscreenElement(livestream_video, { userid: user.id, type: FullscreenType.LIVESTREAM });
-                            },
-                            class: 'contextfullscreen'
-                        });
-                        this.getApp().show_context_menu(list, e);
-                    };
-
+                    bind_livestream_context_menu(this, livestream_container, user, true, livestream_video);
                     livestream_container.onclick = null;
                     livestream_message.style.display = 'none';
                     livestream_video.style.display = '';
                     live_label.style.display = '';
                 } else {
-                    livestream_container.oncontextmenu = (e) => {
-                        e.preventDefault();
-                        const list = this.populate_context_menu('livestream', user.id);
-                        list.push({
-                            text: 'Watch',
-                            callback: () => {
-                                this.setWatching(user.id, true);
-                            },
-                            class: 'contextstartstream'
-                        });
-                        this.getApp().show_context_menu(list, e);
-                    };
+                    bind_livestream_context_menu(this, livestream_container, user, false);
+
 
                     livestream_container.onclick = () => {
                         this.setWatching(user.id, true);
@@ -1483,30 +1470,15 @@ export function create_client(connection_id: ConnUUID, app: RebuttalApp, hostnam
             this.current_voice = room;
         },
         popup_change_message(message) {
-            if (message.idx && message.roomid) {
-                const form = document.createElement('form');
-                const input = document.createElement('textarea');
-                const submit = document.createElement('input')
-                input.value = message.text;
-                submit.type = 'submit';
-                submit.value = 'Change message';
-                form.onsubmit = (e) => {
-                    e.preventDefault();
-                    if (!message.idx) {
-                        return;
-                    }
-                    message.text = input.value;
-                    this.send.update_message(
-                        { text: message.text, roomid: message.roomid, idx: message.idx }
-                    );
-                    this.getApp().hideCustom();
-                    return false;
-                }
-                form.appendChild(input);
-                form.appendChild(submit);
-                this.getApp().showCustom(form);
-            } else {
-                console.log("Details missing - can't edit");
+            if (message.idx !== null && message.roomid) {
+                const msg_idx = message.idx;
+                this.window_mgr?.open_edit_message(message.text, (new_text) => {
+                    this.send.update_message({
+                        text: new_text,
+                        roomid: message.roomid,
+                        idx: msg_idx,
+                    });
+                });
             }
         },
         hangUp() {
@@ -1516,76 +1488,19 @@ export function create_client(connection_id: ConnUUID, app: RebuttalApp, hostnam
             this.closeConnections();
         },
         showCustomWindow(custom_window: v1_shared_custom_window) {
-            if (this.custom_window_mgr) {
-                this.custom_window_mgr.present(custom_window);
+            if (this.window_mgr) {
+                this.window_mgr.present(custom_window);
             }
+        },
+        getWindowManager(): WindowManager | null {
+            return this.window_mgr;
         },
         closeCustomWindow(windowid: string) {
-            if (this.custom_window_mgr) {
-                this.custom_window_mgr.close(windowid);
+            if (this.window_mgr) {
+                this.window_mgr.close(windowid);
             }
         },
-
-        bind_message_context_menu(target: HTMLElement, message: v1_shared_message_real): void {
-            target.oncontextmenu = (e: MouseEvent) => {
-                e.preventDefault();
-                if (message.text === '*Message Removed*' || message.idx === null) {
-                    return;
-                }
-                const msg_idx = message.idx;
-                const value_id = `${message.roomid}:${msg_idx}`;
-                const list = this.populate_context_menu('message', value_id);
-
-                if (message.userid === this.getUserUUID() || this.has_perm('changeMessage')) {
-                    list.push({
-                        text: 'Edit Message',
-                        callback: () => {
-                            this.popup_change_message(message);
-                        },
-                        class: 'contexteditmessage',
-                    });
-                }
-                if (message.userid === this.getUserUUID() || this.has_perm('removeMessage')) {
-                    list.push({
-                        text: 'Delete Message',
-                        callback: () => {
-                            this.send.remove_message(message.roomid, msg_idx);
-                        },
-                        class: 'contextremovemessage',
-                    });
-                }
-                if (list.length > 0) {
-                    this.getApp().show_context_menu(list, e);
-                }
-            };
-        },
-
-
-        populate_context_menu(type: v1_shared_context_type, id: string): ContextMenuItem[] {
-            const list: ContextMenuItem[] = [];
-            const sources: { ctx: v1_shared_context_type; items: ContextMenu[] }[] = [];
-
-            if (type === 'textroom' || type === 'voiceroom') {
-                sources.push({ ctx: 'room', items: this.context_menus.get('room') ?? [] });
-            }
-            sources.push({ ctx: type, items: this.context_menus.get(type) ?? [] });
-
-            for (const source of sources) {
-                for (const option of source.items) {
-                    if (option.permissionRequired !== '' && !this.has_perm(option.permissionRequired)) {
-                        continue;
-                    }
-                    list.push({
-                        text: option.label,
-                        class: '',
-                        callback: () => {
-                            this.send.contextoption(source.ctx, option.option, id);
-                        },
-                    });
-                }
-            }
-            return list;
-        }, has_perm(perm: string): boolean {
+        has_perm(perm: string): boolean {
             return this.user_permissions.indexOf(perm) > -1;
         },
         get_or_reconstitute(id, template, values) {
@@ -1651,7 +1566,7 @@ export function create_client(connection_id: ConnUUID, app: RebuttalApp, hostnam
             return this.connection_id;
         },
         init() {
-            rebuttal.custom_window_mgr = create_custom_window_manager(this);
+            rebuttal.window_mgr = create_window_manager(this);
             if (credentials.invite) {
                 this.showSignUp();
             } else {
@@ -1686,14 +1601,16 @@ export function create_client(connection_id: ConnUUID, app: RebuttalApp, hostnam
 
             // Callback for create-room
             this.el.add_room_button.onclick = () => {
-                this.el.add_room_popup.style.display = '';
-                this.el.popup_container.style.display = '';
+                this.window_mgr?.open_create_room(this.room_list.length, (name, room_type, position) => {
+                    this.send.create_room(name, room_type, position);
+                });
             };
 
             // Callback for create-user-invite
             this.el.add_user_button.onclick = () => {
-                this.el.invite_popup.style.display = '';
-                this.el.popup_container.style.display = '';
+                this.window_mgr?.open_create_invite(Object.keys(this.server_groups), (group_name) => {
+                    this.send.invite(group_name);
+                });
             };
             this.el.popup_close.onclick = () => { this.hidePopups() };
             // Hide all Popups now

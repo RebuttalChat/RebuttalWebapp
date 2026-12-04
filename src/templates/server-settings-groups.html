@@ -1,0 +1,34 @@
+<div id="{{client}}-server-groups-panel" class="server-settings-panel window-vstack">
+    <h3>Server Groups &amp; Permissions</h3>
+
+    <div class="server-create-group-section window-section" style="display: none;">
+        <div class="window-section-title">Create Group</div>
+        <div class="window-section-body">
+            <div class="window-hstack">
+                <input type="text" class="server-new-group-name" placeholder="Group name">
+                <button type="button" class="window-btn window-btn-suggested server-create-group-btn">Create
+                    Group</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="server-manage-groups-section window-section" style="display: none;">
+        <div class="window-section-title">Manage Group Permissions</div>
+        <div class="window-section-body">
+            <div class="window-hstack">
+                <select class="server-group-select"></select>
+                <button type="button" class="window-btn window-btn-destructive server-remove-group-btn"
+                    style="display: none;">Delete Group</button>
+            </div>
+            <div class="server-group-perms-list window-vstack"></div>
+            <div class="server-add-perm-row window-hstack" style="display: none;">
+                <input type="text" class="server-custom-perm-input" placeholder="Custom permission name">
+                <button type="button" class="window-btn server-add-perm-btn">Add Permission</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="server-no-perms-note" style="display: none;">
+        You do not have permission to manage groups on this server.
+    </div>
+</div>
