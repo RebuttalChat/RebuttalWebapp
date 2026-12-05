@@ -704,21 +704,41 @@ export function create_client(connection_id: ConnUUID, app: RebuttalApp, hostnam
                                 const message_url = <HTMLLinkElement>message_div.getElementsByClassName('messageurl')[0];
                                 const message_img = <HTMLImageElement>message_div.getElementsByClassName('messageimg')[0];
 
-                                if (!message.userid) {
-                                    message_message.textContent = 'Message has no user';
-                                    continue;
-                                }
                                 segment_div.append(message_div);
 
-                                if (message.type && message.type === 'webhook' && message.img) {
-                                    message_user_text.textContent = message.username;
-                                    message_user_image.src = message.img;
+                                if (message.type === 'webhook') {
+                                    message_user_text.textContent = (message.username || 'Webhook') + ':';
+                                    if (message.img) {
+                                        message_user_image.src = message.img;
+                                        delete message_user_image.dataset.src;
+                                    } else {
+                                        message_user_image.src = 'img/' + this.get_app().get_settings().get_theme() + '/avatar.svg';
+                                        message_user_image.dataset.src = 'avatar.svg';
+                                    }
                                     message_message.innerHTML = this.get_app().get_parser().parse(message.text).innerHTML;
-                                    const url = message.url;
-                                    if (url != null) {
-                                        message_message.onclick = () => window.open(url, '_blank')?.focus();
+                                    bind_message_context_menu(this, message_div, message);
+
+                                    if (message.url) {
+                                        message_url.setAttribute('href', message.url);
+                                        message_url.textContent = message.url;
+                                        message_url.style.display = '';
+                                        message_message.onclick = () => window.open(message.url!, '_blank')?.focus();
+                                    } else {
+                                        message_url.style.display = 'none';
+                                        message_message.onclick = null;
+                                    }
+                                    message_img.style.display = 'none';
+
+                                    if (this.get_app().get_settings().get_hide_duplicate_name()) {
+                                        message_user_text.style.opacity = '';
+                                        message_user_image.style.opacity = '';
+                                        previous_user_uuid = null;
                                     }
                                 } else {
+                                    if (!message.userid) {
+                                        message_message.textContent = 'Message has no user';
+                                        continue;
+                                    }
                                     const user = this.get_user_by_uuid(message.userid);
 
                                     const username = user ? user.name : '[deleted user]';
@@ -746,21 +766,26 @@ export function create_client(connection_id: ConnUUID, app: RebuttalApp, hostnam
                                     } else {
                                         message_url.style.display = 'none';
                                     }
-                                    if (message.img && message.height && message.width) {
-                                        message_img.setAttribute('height', "" + message.height);
-                                        message_img.setAttribute('width', "" + message.width);
+                                    if (message.img) {
+                                        message_img.setAttribute('height', "" + (message.height ? message.height : 150));
+                                        if (message.width) {
+                                            message_img.setAttribute('width', "" + message.width);
+                                        } else {
+                                            message_img.removeAttribute("width");
+                                        }
                                         message_img.src = message['img'];
                                         message_img.setAttribute('alt', 'user submitted image');
                                         message_img.style.display = "flex";
                                     } else {
                                         message_img.style.display = 'none';
                                     }
-                                }
-                                if (this.get_app().get_settings().get_hide_duplicate_name()) {
-                                    const hide_sender = previous_user_uuid === message.userid;
-                                    message_user_text.style.opacity = hide_sender ? "0.0" : "";
-                                    message_user_image.style.opacity = hide_sender ? "0.0" : "";
-                                    previous_user_uuid = message.userid;
+
+                                    if (this.get_app().get_settings().get_hide_duplicate_name()) {
+                                        const hide_sender = previous_user_uuid === message.userid;
+                                        message_user_text.style.opacity = hide_sender ? "0.0" : "";
+                                        message_user_image.style.opacity = hide_sender ? "0.0" : "";
+                                        previous_user_uuid = message.userid;
+                                    }
                                 }
 
                             }

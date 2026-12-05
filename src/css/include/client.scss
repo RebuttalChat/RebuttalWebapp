@@ -90,14 +90,13 @@
     max-height: 100vh;
 }
 
+
 .messageurl {
-    grid-column-start: 1;
-    grid-column-end: 5;
+    grid-column: 1 / -1;
 }
 
 .messageimg {
-    grid-column-start: 1;
-    grid-column-end: 5;
+    grid-column: 1 / -1;
 }
 
 .chat-scroller {
@@ -197,6 +196,30 @@
     grid-column-start: 1;
     grid-column-end: 6;
 }
+
+.message {
+    display: contents;
+    align-items: center;
+}
+
+.message>.messagetime {
+    grid-column: 1;
+}
+
+.message>.messageavatar {
+    grid-column: 2;
+}
+
+.message>.messageusertext {
+    grid-column: 3;
+}
+
+.message>.messagemessage,
+.message>.messageurl,
+.message>.messageimg {
+    grid-column: 4;
+}
+
 
 .message {
     display: contents;
