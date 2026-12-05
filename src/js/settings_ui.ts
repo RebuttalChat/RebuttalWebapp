@@ -73,7 +73,7 @@ function populate_select_options(
 }
 
 export function init_settings_ui(app: RebuttalApp, settings_btn: HTMLElement, themes: Theme[]): void {
-    const settings = app.getSettings();
+    const settings = app.get_settings();
     const popup = document.getElementById('popupsettings');
     const close_btn = document.getElementById('settingsclose');
     if (!popup || !settings_btn) return;
@@ -108,10 +108,10 @@ export function init_settings_ui(app: RebuttalApp, settings_btn: HTMLElement, th
         themes.map((t) => ({ value: t.id, label: t.name })),
     );
     wire_custom_select('settingstheme', (theme_id) => {
-        app.setTheme(theme_id);
+        app.set_theme(theme_id);
     });
     wire_custom_select('settingsfont', (font_val) => {
-        settings.setFont(font_val);
+        settings.set_font(font_val);
         document.body.style.fontFamily = font_val || '';
     });
 
@@ -146,8 +146,8 @@ export function init_settings_ui(app: RebuttalApp, settings_btn: HTMLElement, th
             populate_select_options('settingscamdevicelist', cams);
             populate_select_options('settingsaudiolist', outs);
 
-            set_custom_select_value('settingsmicdevice', settings.getAudioDevice(), 'Default');
-            set_custom_select_value('settingscamdevice', settings.getCameraDevice(), 'Default');
+            set_custom_select_value('settingsmicdevice', settings.get_audio_device(), 'Default');
+            set_custom_select_value('settingscamdevice', settings.get_camera_device(), 'Default');
             set_custom_select_value('settingsaudio', 'none', 'Default');
         } catch (err) {
             console.warn('Unable to enumerate media devices:', err);
@@ -155,12 +155,12 @@ export function init_settings_ui(app: RebuttalApp, settings_btn: HTMLElement, th
     };
 
     wire_custom_select('settingsmicdevice', (dev) => {
-        settings.setAudioDevice(dev);
-        app.updateDeviceState();
+        settings.set_audio_device(dev);
+        app.update_device_state();
     });
     wire_custom_select('settingscamdevice', (dev) => {
-        settings.setCameraDevice(dev);
-        app.updateDeviceState();
+        settings.set_camera_device(dev);
+        app.update_device_state();
     });
     wire_custom_select('settingsaudio', () => {
     });
@@ -176,37 +176,37 @@ export function init_settings_ui(app: RebuttalApp, settings_btn: HTMLElement, th
 
     if (noise_cb) {
         noise_cb.onchange = () => {
-            settings.setAudioNoiseSuppress(noise_cb.checked);
-            app.updateDeviceState();
+            settings.set_audio_noise_suppress(noise_cb.checked);
+            app.update_device_state();
         };
     }
     if (echo_cb) {
         echo_cb.onchange = () => {
-            settings.setAudioEchoCancel(echo_cb.checked);
-            app.updateDeviceState();
+            settings.set_audio_echo_cancel(echo_cb.checked);
+            app.update_device_state();
         };
     }
     if (voice_trig_cb) {
         voice_trig_cb.onchange = () => {
-            settings.setDetectTalking(voice_trig_cb.checked);
+            settings.set_detect_talking(voice_trig_cb.checked);
         };
     }
     if (flip_cb) {
         flip_cb.onchange = () => {
-            settings.setWebcamFlip(flip_cb.checked);
+            settings.set_webcam_flip(flip_cb.checked);
         };
     }
     if (blur_cb) {
         blur_cb.onchange = () => {
-            settings.setBlurUser(blur_cb.checked);
+            settings.set_blur_user(blur_cb.checked);
         };
     }
     if (hide_dupe_cb) {
         hide_dupe_cb.onchange = () => {
-            settings.setHideDuplicateName(hide_dupe_cb.checked);
-            const active_id = app.getActiveTab();
+            settings.set_hide_duplicate_name(hide_dupe_cb.checked);
+            const active_id = app.get_active_tab();
             if (active_id) {
-                app.getClient(active_id)?.populateRoom();
+                app.get_client(active_id)?.populate_room();
             }
         };
     }
@@ -218,7 +218,7 @@ export function init_settings_ui(app: RebuttalApp, settings_btn: HTMLElement, th
     if (voice_vol_slider) {
         voice_vol_slider.oninput = () => {
             const val = parseFloat(voice_vol_slider.value);
-            settings.setDetectTalkingLevel(val);
+            settings.set_detect_talking_level(val);
             if (voice_vol_out) {
                 voice_vol_out.textContent = `${Math.round(val * 100)}%`;
             }
@@ -230,7 +230,7 @@ export function init_settings_ui(app: RebuttalApp, settings_btn: HTMLElement, th
     if (sfx_slider) {
         sfx_slider.oninput = () => {
             const pct = parseFloat(sfx_slider.value);
-            settings.setSfxVolume(pct / 100);
+            settings.set_sfx_volume(pct / 100);
             if (sfx_out) {
                 sfx_out.textContent = `${Math.round(pct)}%`;
             }
@@ -252,25 +252,25 @@ export function init_settings_ui(app: RebuttalApp, settings_btn: HTMLElement, th
     bind_output_slider('settingsstreamrate', 'settingsstreamrateoutput');
 
     const sync_all_inputs = (): void => {
-        set_custom_select_value('settingstheme', settings.getTheme());
-        const saved_font = settings.getFont();
+        set_custom_select_value('settingstheme', settings.get_theme());
+        const saved_font = settings.get_font();
         if (saved_font) {
             set_custom_select_value('settingsfont', saved_font);
             document.body.style.fontFamily = saved_font;
         }
-        if (noise_cb) noise_cb.checked = settings.getAudioNoiseSuppress();
-        if (echo_cb) echo_cb.checked = settings.getAudioEchoCancel();
-        if (voice_trig_cb) voice_trig_cb.checked = settings.getDetectTalking();
-        if (flip_cb) flip_cb.checked = settings.getWebcamFlip();
-        if (blur_cb) blur_cb.checked = settings.getBlurUser();
-        if (hide_dupe_cb) hide_dupe_cb.checked = settings.getHideDuplicateName();
+        if (noise_cb) noise_cb.checked = settings.get_audio_noise_suppress();
+        if (echo_cb) echo_cb.checked = settings.get_audio_echo_cancel();
+        if (voice_trig_cb) voice_trig_cb.checked = settings.get_detect_talking();
+        if (flip_cb) flip_cb.checked = settings.get_webcam_flip();
+        if (blur_cb) blur_cb.checked = settings.get_blur_user();
+        if (hide_dupe_cb) hide_dupe_cb.checked = settings.get_hide_duplicate_name();
         if (voice_vol_slider) {
-            const lvl = settings.getDetectTalkingLevel();
+            const lvl = settings.get_detect_talking_level();
             voice_vol_slider.value = String(lvl);
             if (voice_vol_out) voice_vol_out.textContent = `${Math.round(lvl * 100)}%`;
         }
         if (sfx_slider) {
-            const pct = Math.round(settings.getSfxVolume() * 100);
+            const pct = Math.round(settings.get_sfx_volume() * 100);
             sfx_slider.value = String(pct);
             if (sfx_out) sfx_out.textContent = `${pct}%`;
         }
@@ -291,7 +291,7 @@ export function init_settings_ui(app: RebuttalApp, settings_btn: HTMLElement, th
             popup.style.display = 'none';
         };
     }
-    const initial_font = settings.getFont();
+    const initial_font = settings.get_font();
     if (initial_font) {
         document.body.style.fontFamily = initial_font;
     }

@@ -1,7 +1,7 @@
 export interface parserInterface {
     parse: (message: string) => HTMLSpanElement;
     process: (output: HTMLSpanElement, message_section: string, applied_classes: string[]) => HTMLSpanElement;
-    classFor: (label: string) => string;
+    class_for: (label: string) => string;
 }
 
 export const parser: parserInterface = {
@@ -31,7 +31,7 @@ export const parser: parserInterface = {
 
                         // Process mid as it may nest
                         const extra_classes = applied_classes.slice();
-                        extra_classes.push(parser.classFor(current));
+                        extra_classes.push(parser.class_for(current));
                         if (current == "`") {
                             // One special case for mono-space.
                             // We don't process anything inside, take it verbatim
@@ -66,7 +66,7 @@ export const parser: parserInterface = {
                         }
                         // Process mid as it may nest
                         const extra_classes = applied_classes.slice();
-                        extra_classes.push(parser.classFor(current));
+                        extra_classes.push(parser.class_for(current));
                         if (current == "`") {
                             // One special case for mono-space.
                             // We don't process anything inside, take it verbatim
@@ -99,7 +99,7 @@ export const parser: parserInterface = {
         return output;
     },
 
-    classFor: (label: string) => {
+    class_for: (label: string) => {
         switch (label) {
             case "*":
                 return "bold";

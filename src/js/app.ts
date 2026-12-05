@@ -79,14 +79,13 @@ export function create_app(no_init = false) {
         local_webcam_stream: MediaStream | null,
         local_live_stream: MediaStream | null,
         local_filtered_stream: MediaStream | null,
-        is_running_in_electron: boolean,
         themes: Theme[],
         settings: AppSettings,
         fullscreen_metadata: FullscreenMetadata | null,
         soundlist: AudioList,
-        addClient: (e: Event) => boolean,
-        hideAllTabs: () => void,
-        showTab: (hostname: ConnUUID | null) => void
+        add_client: (e: Event) => boolean,
+        hide_all_tabs: () => void,
+        show_tab: (hostname: ConnUUID | null) => void
         init: () => void,
     };
 
@@ -123,25 +122,24 @@ export function create_app(no_init = false) {
         local_filtered_stream: null,
         local_webcam_stream: null,
         local_live_stream: null,
-        is_running_in_electron: electron_check,
         settings: app_settings,
         fullscreen_metadata: null,
         soundlist: {},
         parser: parser,
 
-        getParser: function (): typeof parser {
+        get_parser: function (): typeof parser {
             return this.parser;
         },
-        hideAllTabs: function (): void {
+        hide_all_tabs: function (): void {
             for (const tab of this.el.all_client_content.childNodes) {
                 if (tab instanceof HTMLElement) {
                     tab.style.display = 'none';
                 }
             }
         },
-        showTab: function (id: ConnUUID | null): void {
+        show_tab: function (id: ConnUUID | null): void {
 
-            this.hideAllTabs();
+            this.hide_all_tabs();
             let tab = document.getElementById(id + "-client-view");
             if (id == null) {
                 tab = document.getElementById("appaddserver");
@@ -150,21 +148,21 @@ export function create_app(no_init = false) {
                 tab.style.display = '';
             }
             if (id != null) {
-                const client = this.getClient(id);
+                const client = this.get_client(id);
                 if (client != null) {
-                    //client.populateRoom();
-                    //client.populateRoomList();
-                    //client.populateUserList();
+                    //client.populate_room();
+                    //client.populate_room_list();
+                    //client.populate_user_list();
                 }
             }
 
         },
-        addTab: function (element: HTMLImageElement) {
+        add_tab: function (element: HTMLImageElement) {
             this.el.server_list.appendChild(element);
         },
-        removeTab: function (id: ConnUUID) {
+        remove_tab: function (id: ConnUUID) {
             if (this.active_tab == id) {
-                this.showTab(null);
+                this.show_tab(null);
             }
             const server_logo = document.getElementById(id + "-server-icon");
             if (server_logo) {
@@ -172,10 +170,10 @@ export function create_app(no_init = false) {
             }
             this.client_list.delete(id);
         },
-        getAllClients: function (): MapIterator<RebuttalClient> {
+        get_all_clients: function (): MapIterator<RebuttalClient> {
             return this.client_list.values();
         },
-        getClient: function (id: ConnUUID): RebuttalClient | null {
+        get_client: function (id: ConnUUID): RebuttalClient | null {
             for (const client of this.client_list.values()) {
                 if (client.get_connection_id() == id) {
                     return client;
@@ -183,18 +181,18 @@ export function create_app(no_init = false) {
             }
             return null;
         },
-        setActiveTab: function (id: ConnUUID | null): void {
+        set_active_tab: function (id: ConnUUID | null): void {
             this.active_tab = id;
-            this.hideAllTabs();
+            this.hide_all_tabs();
             if (id == null) {
-                this.showTab(null);
+                this.show_tab(null);
                 return;
             }
-            this.showTab(id);
+            this.show_tab(id);
             // It disappears when invisible?
-            // document.getElementById("add_server_form")!.onsubmit = (e) => { return this.addClient(e); };
+            // document.getElementById("add_server_form")!.onsubmit = (e) => { return this.add_client(e); };
         },
-        setTheme(theme: string) {
+        set_theme(theme: string) {
             // Change CSS
             const oldlinks = document.getElementsByTagName('link');
             const head = document.getElementsByTagName('head')[0];
@@ -225,65 +223,65 @@ export function create_app(no_init = false) {
                 }
             }
         },
-        getActiveTab: function (): ConnUUID | null {
+        get_active_tab: function (): ConnUUID | null {
             return this.active_tab;
         },
-        isShowingPopup: function (): boolean {
+        is_showing_popup: function (): boolean {
             return (
-                this.isShowingClientSettings() ||
-                this.isShowingServerSettings() ||
+                this.is_showing_client_settings() ||
+                this.is_showing_server_settings() ||
                 this.el.popup_custom_outer.style.display !== 'none'
             );
         },
-        isShowingServerSettings: function (): boolean {
+        is_showing_server_settings: function (): boolean {
             const el = document.getElementById('popupserver');
             return el !== null && el.style.display !== 'none';
         },
-        isShowingClientSettings: function (): boolean {
+        is_showing_client_settings: function (): boolean {
             const el = document.getElementById('popupsettings');
             return el !== null && el.style.display !== 'none';
         },
 
-        hasMic(): boolean {
+        has_mic(): boolean {
             if (this.local_webcam_stream == null || this.local_webcam_stream.getAudioTracks().length == 0) {
                 return false;
             }
             return this.allow_mic;
         },
-        hasWebcam(): boolean {
+        has_webcam(): boolean {
             if (this.local_webcam_stream == null || this.local_webcam_stream.getVideoTracks().length == 0) {
                 return false;
             }
             return this.allow_webcam;
         },
-        hasLiveStream(): boolean {
+        has_live_stream(): boolean {
             if (this.local_live_stream == null) {
                 return false;
             }
             return this.allow_livestream_video;
         },
-        hasLiveStreamAudio(): boolean {
+        has_live_stream_audio(): boolean {
             // TODO Also check if livestream has no audio channel
             if (this.local_live_stream == null) {
                 return false;
             }
             return this.allow_livestream_audio;
         },
-        createAudioConstraints() {
-            let device_id: string | undefined | null | exact_device = this.getSettings().getAudioDevice();
+        create_audio_constraints() {
+            let device_id: string | undefined | null | exact_device = this.get_settings().get_audio_device();
             device_id = (device_id === 'undefined') ? 'none' : device_id;
             device_id = (device_id !== 'none') ? { exact: device_id } : undefined;
             const a = {
                 sampleSize: 16,
                 channelCount: 1,
-                echoCancellation: this.getSettings().getAudioEchoCancel(),
-                noiseSuppression: this.getSettings().getAudioNoiseSuppress(),
+                echoCancellation: this.get_settings().get_audio_echo_cancel(),
+                noiseSuppression: this.get_settings().get_audio_noise_suppress(),
                 deviceId: device_id
             };
             return a;
         },
-        createVideoConstraints() {
-            let device_id: string | undefined | null | exact_device = this.getSettings().getCameraDevice();
+        create_video_constraints() {
+            let device_id: string | undefined | null | exact_device = this.get_settings().get_camera_device();
             device_id = (device_id === 'undefined') ? 'none' : device_id;
             device_id = (device_id !== 'none') ? { exact: device_id } : undefined;
             const a = {
@@ -294,25 +292,25 @@ export function create_app(no_init = false) {
             };
             return a;
         },
-        createConstraints() {
+        create_constraints() {
             const constraints = {
-                video: this.createVideoConstraints(),
-                audio: this.createAudioConstraints()
+                video: this.create_video_constraints(),
+                audio: this.create_audio_constraints()
             };
             return constraints;
         },
-        closeLivestream() {
+        close_livestream() {
             if (this.local_live_stream == null) { return; }
             this.local_live_stream.getTracks().forEach(track => track.stop());
             this.local_live_stream = null;
-            for (const client of this.getAllClients()) {
+            for (const client of this.get_all_clients()) {
                 client.send.golive(false, "");
-                void client.replaceAllPeerMedia();
+                void client.replace_all_peer_media();
             }
         },
-        ensureLivestreamPermission() {
+        ensure_livestream_permission() {
             if (!this.allow_livestream_video) {
-                this.closeLivestream();
+                this.close_livestream();
                 return;
             }
             if (this.local_live_stream == null) {
@@ -339,31 +337,31 @@ export function create_app(no_init = false) {
                         const livelabel = video_track?.label || "Screen Share";
                         stream.getVideoTracks()[0]?.addEventListener('ended', () => {
                             this.allow_livestream_video = false;
-                            this.closeLivestream();
-                            this.updateDeviceState();
+                            this.close_livestream();
+                            this.update_device_state();
                         });
-                        for (const client of this.getAllClients()) {
+                        for (const client of this.get_all_clients()) {
                             client.send.golive(true, livelabel);
-                            void client.replaceAllPeerMedia();
+                            void client.replace_all_peer_media();
                         }
-                        this.updateDeviceState();
+                        this.update_device_state();
                     }).catch(() => {
                         this.allow_livestream_video = false;
-                        this.updateDeviceState();
+                        this.update_device_state();
                     });
             }
         },
-        closeWebcamDevice() {
+        close_webcam_device() {
             if (this.local_webcam_stream == null) { return; }
             this.local_webcam_stream.getTracks().forEach(track => track.stop());
             this.local_webcam_stream = null;
             this.local_filtered_stream = null;
-            for (const client of this.getAllClients()) {
-                void client.replaceAllPeerMedia();
+            for (const client of this.get_all_clients()) {
+                void client.replace_all_peer_media();
             }
         },
 
-        ensureDevicePermission() {
+        ensure_device_permission() {
             if (!this.allow_webcam && !this.allow_mic) {
                 return;
             }
@@ -379,8 +377,8 @@ export function create_app(no_init = false) {
             }
 
             const constraints: MediaStreamConstraints = {
-                video: needs_video ? this.createVideoConstraints() : false,
-                audio: needs_audio ? this.createAudioConstraints() : false,
+                video: needs_video ? this.create_video_constraints() : false,
+                audio: needs_audio ? this.create_audio_constraints() : false,
             };
 
             navigator.mediaDevices
@@ -398,9 +396,9 @@ export function create_app(no_init = false) {
                         this.local_filtered_stream = create_sound_reader(this.local_webcam_stream).stream;
                     }
 
-                    this.updateDeviceState();
-                    for (const client of this.getAllClients()) {
-                        void client.replaceAllPeerMedia();
+                    this.update_device_state();
+                    for (const client of this.get_all_clients()) {
+                        void client.replace_all_peer_media();
                     }
                     return navigator.mediaDevices.enumerateDevices();
                 })
@@ -411,46 +409,46 @@ export function create_app(no_init = false) {
                     console.error("Failed to acquire media devices:", err);
                     if (needs_video) {
                         this.allow_webcam = false;
-                        this.updateDeviceState();
+                        this.update_device_state();
                         if (needs_audio) {
-                            this.ensureDevicePermission();
+                            this.ensure_device_permission();
                         }
                     } else if (needs_audio) {
                         this.allow_mic = false;
-                        this.updateDeviceState();
+                        this.update_device_state();
                     }
                 });
         },
-        toggleAllowMic() {
+        toggle_allow_mic() {
             this.allow_mic = !this.allow_mic;
-            this.ensureDevicePermission();
-            this.updateDeviceState();
-            for (const client of this.getAllClients()) {
-                void client.replaceAllPeerMedia();
+            this.ensure_device_permission();
+            this.update_device_state();
+            for (const client of this.get_all_clients()) {
+                void client.replace_all_peer_media();
             }
         },
-        toggleAllowWebcam() {
+        toggle_allow_webcam() {
             this.allow_webcam = !this.allow_webcam;
-            this.ensureDevicePermission();
-            this.updateDeviceState();
+            this.ensure_device_permission();
+            this.update_device_state();
         },
-        toggleAllowLivestream() {
+        toggle_allow_livestream() {
             this.allow_livestream_video = !this.allow_livestream_video;
-            this.ensureLivestreamPermission();
-            this.updateDeviceState();
+            this.ensure_livestream_permission();
+            this.update_device_state();
         },
-        toggleAllowLivestreamAudio() {
+        toggle_allow_livestream_audio() {
             this.allow_livestream_audio = !this.allow_livestream_audio;
-            this.updateDeviceState();
+            this.update_device_state();
         },
-        isRunningInElectron: function (): boolean {
+        is_running_in_electron: function (): boolean {
             return electron_check;
         },
-        getSettings: function (): AppSettings {
+        get_settings: function (): AppSettings {
             return this.settings;
         },
-        playSound: function (sound_name: string) {
-            const sfx_volume = this.settings.getSfxVolume();
+        play_sound: function (sound_name: string) {
+            const sfx_volume = this.settings.get_sfx_volume();
             const s = this.soundlist[sound_name];
             if (s != null) {
                 console.log("Playing sound for '" + sound_name + "' at volume : " + sfx_volume);
@@ -461,7 +459,7 @@ export function create_app(no_init = false) {
                 console.log("No sound for '" + sound_name + "'");
             }
         },
-        setSoundTheme(theme: string) {
+        set_sound_theme(theme: string) {
             const sounds = ['login', 'disconnect', 'voicejoin', 'voiceleave', 'streamjoin', 'streamleave', 'newmessage'];
             this.soundlist = {};
             for (const sound of sounds) {
@@ -470,19 +468,19 @@ export function create_app(no_init = false) {
                 this.soundlist[sound] = s;
             }
         },
-        getLocalFilteredStream: function (): MediaStream | null {
+        get_local_filtered_stream: function (): MediaStream | null {
             return this.local_filtered_stream;
         },
-        getLocalLiveStream: function (): MediaStream | null {
+        get_local_live_stream: function (): MediaStream | null {
             return this.local_live_stream;
         },
-        getLocalWebcamStream: function (): MediaStream | null {
+        get_local_webcam_stream: function (): MediaStream | null {
             return this.local_webcam_stream;
         },
-        updateThemes: function (new_themes: Theme[]) {
+        update_themes: function (new_themes: Theme[]) {
             this.themes = new_themes;
         },
-        setFullscreenElement(element: HTMLElement, metadata: FullscreenMetadata) {
+        set_fullscreen_element(element: HTMLElement, metadata: FullscreenMetadata) {
             if (this.fullscreen_metadata == null) {
                 this.fullscreen_metadata = metadata;
                 // Implied remove from parent? Probably better to implicitly do so before calling this.
@@ -490,7 +488,7 @@ export function create_app(no_init = false) {
                 this.el.fullscreen_div.style.display = "flex";
             }
         },
-        closeFullscreen() {
+        close_fullscreen() {
             if (this.fullscreen_metadata) {
                 this.el.fullscreen_div.style.display = "none";
                 if (this.fullscreen_metadata.closed_callback) {
@@ -499,13 +497,13 @@ export function create_app(no_init = false) {
                 this.fullscreen_metadata = null;
             }
         },
-        getFullscreenMetadata() {
+        get_fullscreen_metadata() {
             return this.fullscreen_metadata;
         },
-        updateDeviceState() {
+        update_device_state() {
             // Alert all clients just incase
             for (const client of this.client_list.values()) {
-                client.updateDeviceState();
+                client.update_device_state();
             }
             if (this.local_live_stream) {
                 for (const audio of this.local_live_stream.getAudioTracks()) {
@@ -517,13 +515,13 @@ export function create_app(no_init = false) {
             }
 
 
-            this.el.toggle_mic_img.src = "img/" + this.getSettings().getTheme() + (this.hasMic() ? "/micon.svg" : "/micoff.svg");
-            this.el.toggle_webcam_img.src = "img/" + this.getSettings().getTheme() + (this.hasWebcam() ? "/webcamon.svg" : "/webcamoff.svg");
-            this.el.toggle_livestream_img.src = "img/" + this.getSettings().getTheme() + (this.hasLiveStream() ? "/screenon.svg" : "/screenoff.svg");
+            this.el.toggle_mic_img.src = "img/" + this.get_settings().get_theme() + (this.has_mic() ? "/micon.svg" : "/micoff.svg");
+            this.el.toggle_webcam_img.src = "img/" + this.get_settings().get_theme() + (this.has_webcam() ? "/webcamon.svg" : "/webcamoff.svg");
+            this.el.toggle_livestream_img.src = "img/" + this.get_settings().get_theme() + (this.has_live_stream() ? "/screenon.svg" : "/screenoff.svg");
 
-            this.el.toggle_mic_img.dataset.src = this.hasMic() ? "micon.svg" : "micoff.svg";
-            this.el.toggle_webcam_img.dataset.src = this.hasWebcam() ? "webcamon.svg" : "webcamoff.svg";
-            this.el.toggle_livestream_img.dataset.src = this.hasLiveStream() ? "screenon.svg" : "screenoff.svg";
+            this.el.toggle_mic_img.dataset.src = this.has_mic() ? "micon.svg" : "micoff.svg";
+            this.el.toggle_webcam_img.dataset.src = this.has_webcam() ? "webcamon.svg" : "webcamoff.svg";
+            this.el.toggle_livestream_img.dataset.src = this.has_live_stream() ? "screenon.svg" : "screenoff.svg";
 
             // Filter our streams to match
             if (this.local_webcam_stream) {
@@ -620,12 +618,12 @@ export function create_app(no_init = false) {
             this.el.context_menu.style.display = 'none';
             this.el.context_menu_outer.style.display = 'none';
         },
-        showCustom(element: HTMLElement) {
+        show_custom(element: HTMLElement) {
             this.el.popup_custom_outer.innerHTML = "";
             this.el.popup_custom_outer.append(element);
             this.el.popup_custom_outer.style.display = '';
         },
-        hideCustom() {
+        hide_custom() {
             this.el.popup_custom_outer.innerHTML = "";
             this.el.popup_custom_outer.style.display = 'none';
         },
@@ -642,7 +640,7 @@ export function create_app(no_init = false) {
         },
         reconstitute(input: string, values: ReconstituteValues): HTMLElement {
             const a = document.createElement("div");
-            values.theme = this.getSettings().getTheme();
+            values.theme = this.get_settings().get_theme();
             for (const key of Object.keys(values)) {
                 input = input.replaceAll("{{" + key + "}}", values[key]);
             }
@@ -656,12 +654,12 @@ export function create_app(no_init = false) {
             }
             return value;
         },
-        hangUp() {
+        hang_up() {
             for (const client of this.client_list.values()) {
-                client.hangUp();
+                client.hang_up();
             }
         },
-        addClient: function (e: Event) {
+        add_client: function (e: Event) {
             e.preventDefault();
             // This form needs -at minimum- the hostname and port if not 443.
             // It MUST accept any http(s) ws(s) protocol and silently ignore
@@ -682,7 +680,7 @@ export function create_app(no_init = false) {
                 const new_uuid = uuidv4();
                 console.log("URL After : " + url.toString());
                 this.client_list.set(new_uuid, create_client(new_uuid, this, url, creds));
-                this.setActiveTab(new_uuid);
+                this.set_active_tab(new_uuid);
             } catch (e) {
                 console.log("Skipping probable error server hostname : '" + hostname + "'");
                 console.log(e);
@@ -692,13 +690,13 @@ export function create_app(no_init = false) {
         init: function () {
             init_settings_ui(this, this.el.settings_img, themes);
             init_server_settings_ui(this, this.el.server_settings_img);
-            this.setTheme(this.getSettings().getTheme());
-            this.setSoundTheme(this.getSettings().getSoundTheme());
-            this.el.fullscreen_div.onclick = () => { this.closeFullscreen() };
-            this.el.toggle_mic_img.onclick = () => { this.toggleAllowMic(); };
-            this.el.toggle_webcam_img.onclick = () => { this.toggleAllowWebcam(); };
-            this.el.toggle_livestream_img.onclick = () => { this.toggleAllowLivestream(); };
-            this.el.hang_up_img.onclick = () => { this.hangUp() };
+            this.set_theme(this.get_settings().get_theme());
+            this.set_sound_theme(this.get_settings().get_sound_theme());
+            this.el.fullscreen_div.onclick = () => { this.close_fullscreen() };
+            this.el.toggle_mic_img.onclick = () => { this.toggle_allow_mic(); };
+            this.el.toggle_webcam_img.onclick = () => { this.toggle_allow_webcam(); };
+            this.el.toggle_livestream_img.onclick = () => { this.toggle_allow_livestream(); };
+            this.el.hang_up_img.onclick = () => { this.hang_up() };
 
             const url = new URL(window.location.href);
             let id: string | undefined = undefined;
@@ -708,15 +706,15 @@ export function create_app(no_init = false) {
             }
             // Callback to return to server-add page
             this.el.add_server_tab.onclick = () => {
-                this.setActiveTab(null);
+                this.set_active_tab(null);
             }
 
             // Add Server Form
-            this.el.server_add_form.onsubmit = (e) => { return this.addClient(e) };
+            this.el.server_add_form.onsubmit = (e) => { return this.add_client(e) };
 
-            if (this.isRunningInElectron()) {
+            if (this.is_running_in_electron()) {
                 this.el.server_list.style.display = '';
-                this.setActiveTab(null);
+                this.set_active_tab(null);
 
             } else {
                 // We are most likely in a webbrowser as part of the server hosting

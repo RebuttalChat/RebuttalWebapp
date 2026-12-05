@@ -23,12 +23,12 @@ class SoundReader {
                 if (Math.abs(input[i]) > peak) {
                     peak = Math.abs(input[i]);
                 }
-                if (Math.abs(input[i]) > window.rebuttal_app.getSettings().getDetectTalkingLevel()) {
+                if (Math.abs(input[i]) > window.rebuttal_app.get_settings().get_detect_talking_level()) {
                     talked = true;
                     break;
                 }
             }
-            if (talked || !(window.rebuttal_app.getSettings().getDetectTalking())) {
+            if (talked || !(window.rebuttal_app.get_settings().get_detect_talking())) {
                 for (let i = 0; i < output.length; i++) {
                     output[i] = input[i];
                 }
@@ -42,7 +42,7 @@ class SoundReader {
         }
     }
 
-    connectToSource(stream: MediaStream, callback: () => void) {
+    connect_to_source(stream: MediaStream, callback: () => void) {
         try {
             this.mic = this.context.createMediaStreamSource(stream);
             this.mic.connect(this.script);
@@ -67,15 +67,15 @@ class SoundReader {
 
 export function create_sound_reader(src: MediaStream) {
     const sreader = new SoundReader(new AudioContext());
-    sreader.connectToSource(src, () => {
+    sreader.connect_to_source(src, () => {
         // eslint-disable-next-line @typescript-eslint/no-unused-vars
         const timer_id = setInterval(() => {
             if (sreader.talked) {
-                for (const client of window.rebuttal_app.getAllClients()) {
+                for (const client of window.rebuttal_app.get_all_clients()) {
                     client.send.talking(true);
                 }
             } else {
-                for (const client of window.rebuttal_app.getAllClients()) {
+                for (const client of window.rebuttal_app.get_all_clients()) {
                     client.send.talking(false);
                 }
             }

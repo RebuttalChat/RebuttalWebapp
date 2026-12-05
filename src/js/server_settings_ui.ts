@@ -42,16 +42,16 @@ export function init_server_settings_ui(app: RebuttalApp, server_btn: HTMLElemen
     let selected_group: string | null = null;
 
     const get_active_client = (): RebuttalClient | null => {
-        const active_id = app.getActiveTab();
+        const active_id = app.get_active_tab();
         if (active_id) {
-            return app.getClient(active_id);
+            return app.get_client(active_id);
         }
-        const first = app.getAllClients().next();
+        const first = app.get_all_clients().next();
         return first.done ? null : first.value;
     };
 
     const has_perm = (client: RebuttalClient, perm: string): boolean => {
-        return client.getUserPermissions().includes(perm);
+        return client.get_user_permissions().includes(perm);
     };
 
     const render = (): void => {
@@ -113,7 +113,7 @@ export function init_server_settings_ui(app: RebuttalApp, server_btn: HTMLElemen
         }
 
         // 2. Manage / Delete Group
-        const groups_map = client.getServerGroups();
+        const groups_map = client.get_server_groups();
         const group_names = Object.keys(groups_map);
 
         if ((can_update || can_remove) && manage_sec && group_names.length > 0) {
@@ -150,7 +150,7 @@ export function init_server_settings_ui(app: RebuttalApp, server_btn: HTMLElemen
                 remove_btn.style.display = '';
                 remove_btn.onclick = () => {
                     popup.style.display = 'none';
-                    client.getWindowManager()?.open_confirm(
+                    client.get_window_manager()?.open_confirm(
                         'Delete Group',
                         'Are you sure you want to delete group "' + current_group + '"? This cannot be undone.',
                         'Delete Group',
@@ -164,7 +164,7 @@ export function init_server_settings_ui(app: RebuttalApp, server_btn: HTMLElemen
             if (perms_list) {
                 const all_perms = new Set<string>([
                     ...known_protocol_permissions,
-                    ...client.getContextMenuPermissions(),
+                    ...client.get_context_menu_permissions(),
                     ...granted,
                 ]);
                 for (const perm of all_perms) {

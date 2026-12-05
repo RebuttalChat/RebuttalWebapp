@@ -63,34 +63,34 @@ export interface FullscreenMetadata {
 }
 
 export interface AppSettings {
-    getDetectTalking(): boolean,
-    getDetectTalkingLevel(): number,
-    getTheme(): string,
-    getSoundTheme(): string,
-    getFont(): string | null,
-    getSfxVolume(): number,
-    getBlurUser(): boolean,
-    getHideDuplicateName(): boolean,
-    getWebcamFlip(): boolean,
-    getCameraDevice(): string,
-    getAudioDevice(): string,
-    getAudioEchoCancel(): boolean,
-    getAudioNoiseSuppress(): boolean,
+    get_detect_talking(): boolean,
+    get_detect_talking_level(): number,
+    get_theme(): string,
+    get_sound_theme(): string,
+    get_font(): string | null,
+    get_sfx_volume(): number,
+    get_blur_user(): boolean,
+    get_hide_duplicate_name(): boolean,
+    get_webcam_flip(): boolean,
+    get_camera_device(): string,
+    get_audio_device(): string,
+    get_audio_echo_cancel(): boolean,
+    get_audio_noise_suppress(): boolean,
 
 
-    setDetectTalking(talking: boolean),
-    setDetectTalkingLevel(level: number),
-    setTheme(theme: string),
-    setSoundTheme(theme: string),
-    setFont(font: string),
-    setSfxVolume(vol: number),
-    setBlurUser(blur: boolean),
-    setHideDuplicateName(hide: boolean),
-    setWebcamFlip(flip: boolean),
-    setCameraDevice(dev: string),
-    setAudioDevice(dev: string),
-    setAudioEchoCancel(cancel: boolean),
-    setAudioNoiseSuppress(suppress: boolean),
+    set_detect_talking(talking: boolean),
+    set_detect_talking_level(level: number),
+    set_theme(theme: string),
+    set_sound_theme(theme: string),
+    set_font(font: string),
+    set_sfx_volume(vol: number),
+    set_blur_user(blur: boolean),
+    set_hide_duplicate_name(hide: boolean),
+    set_webcam_flip(flip: boolean),
+    set_camera_device(dev: string),
+    set_audio_device(dev: string),
+    set_audio_echo_cancel(cancel: boolean),
+    set_audio_noise_suppress(suppress: boolean),
 
 }
 
@@ -114,63 +114,63 @@ export interface ClientCredentials {
 
 // The app is the instance of a whole application. This is One window, with any number of Clients in tabs
 export interface RebuttalApp {
-    getAllClients(): MapIterator<RebuttalClient>,
-    getClient(id: ConnUUID): RebuttalClient | null,
-    setActiveTab(id: ConnUUID | null): void,
-    getActiveTab(): ConnUUID | null,
-    addTab(element: HTMLImageElement): void,
-    removeTab(id: ConnUUID): void,
+    get_all_clients(): MapIterator<RebuttalClient>,
+    get_client(id: ConnUUID): RebuttalClient | null,
+    set_active_tab(id: ConnUUID | null): void,
+    get_active_tab(): ConnUUID | null,
+    add_tab(element: HTMLImageElement): void,
+    remove_tab(id: ConnUUID): void,
 
-    isShowingPopup(): boolean,
-    isShowingServerSettings(): boolean,
-    isShowingClientSettings(): boolean,
+    is_showing_popup(): boolean,
+    is_showing_server_settings(): boolean,
+    is_showing_client_settings(): boolean,
 
-    updateDeviceState(): void,
+    update_device_state(): void,
 
-    hangUp(),
-    hasMic(): boolean,
-    hasWebcam(): boolean,
-    hasLiveStream(): boolean,
-    hasLiveStreamAudio(): boolean,
+    hang_up(),
+    has_mic(): boolean,
+    has_webcam(): boolean,
+    has_live_stream(): boolean,
+    has_live_stream_audio(): boolean,
 
-    toggleAllowMic(),
-    toggleAllowWebcam(),
-    toggleAllowLivestream(),
-    toggleAllowLivestreamAudio(),
+    toggle_allow_mic(),
+    toggle_allow_webcam(),
+    toggle_allow_livestream(),
+    toggle_allow_livestream_audio(),
 
-    ensureDevicePermission(),
-    ensureLivestreamPermission(),
-    closeWebcamDevice(),
-    closeLivestream(),
-    createAudioConstraints(): MediaTrackConstraints,
-    createVideoConstraints(): MediaTrackConstraints,
-    createConstraints(): MediaStreamConstraints,
+    ensure_device_permission(),
+    ensure_livestream_permission(),
+    close_webcam_device(),
+    close_livestream(),
+    create_audio_constraints(): MediaTrackConstraints,
+    create_video_constraints(): MediaTrackConstraints,
+    create_constraints(): MediaStreamConstraints,
 
-    setTheme(theme: string),
-    setSoundTheme(theme: string),
+    set_theme(theme: string),
+    set_sound_theme(theme: string),
 
-    isRunningInElectron(): boolean,
+    is_running_in_electron(): boolean,
 
-    getSettings(): AppSettings,
+    get_settings(): AppSettings,
 
-    playSound(soundName: string),
+    play_sound(soundName: string),
 
-    getLocalWebcamStream(): MediaStream | null,
-    getLocalFilteredStream(): MediaStream | null,
-    getLocalLiveStream(): MediaStream | null,
+    get_local_webcam_stream(): MediaStream | null,
+    get_local_filtered_stream(): MediaStream | null,
+    get_local_live_stream(): MediaStream | null,
 
-    updateThemes(new_themes: Theme[]),
+    update_themes(new_themes: Theme[]),
 
     // Changes to client GUI
-    setFullscreenElement(element: HTMLElement, metadata: FullscreenMetadata),
-    getFullscreenMetadata(): FullscreenMetadata | null,
-    closeFullscreen(),
-    getParser(): typeof parser,
+    set_fullscreen_element(element: HTMLElement, metadata: FullscreenMetadata),
+    get_fullscreen_metadata(): FullscreenMetadata | null,
+    close_fullscreen(),
+    get_parser(): typeof parser,
 
     show_context_menu(list: ContextMenuItem[], e: Event),
     close_context_menu(),
-    showCustom(custom_popup: HTMLElement),
-    hideCustom(),
+    show_custom(custom_popup: HTMLElement),
+    hide_custom(),
     reconstitute(template: string, values: ReconstituteValues): HTMLElement,
     get_or_reconstitute(id: string, template: string, values: ReconstituteValues): HTMLElement,
 }
@@ -267,89 +267,89 @@ export interface AppHTML {
 // A client is logical object connecting to a server.
 // The connection may not yet be made, may be in error state or closed, the logical object must remain
 export interface RebuttalClient {
-    getState(): ServerState,
-    getApp(): RebuttalApp,
-    getServerImage(): string, // URL for the server img
-    getServerName(): string,
-    getServerURL(): URL
-    getUserUUID(): UserUUID | null,
-    setUserUUID(userid: UserUUID | null);
-    getUsername(): string, // The friendly name of the user on this server
-    getLogin(): string, // Get the email address used to log the user in
-    getUserPermissions(): string[], // List of permissions the server has told us we have
-    setUserPermissions(permissions: string[]),
-    getContextMenuPermissions(): string[],
-    setServerGroups(groups: v1_shared_groups_list),
+    get_state(): ServerState,
+    get_app(): RebuttalApp,
+    get_server_image(): string, // URL for the server img
+    get_server_name(): string,
+    get_server_url(): URL
+    get_user_uuid(): UserUUID | null,
+    set_user_uuid(userid: UserUUID | null);
+    get_username(): string, // The friendly name of the user on this server
+    get_login(): string, // Get the email address used to log the user in
+    get_user_permissions(): string[], // List of permissions the server has told us we have
+    set_user_permissions(permissions: string[]),
+    get_context_menu_permissions(): string[],
+    set_server_groups(groups: v1_shared_groups_list),
 
-    getRoom(roomid: RoomUUID): v1_shared_room | null,
-    getRoomList(): v1_shared_room[],
-    setRoomList(roomlist: v1_shared_room[]),
-    getUserList(): v1_shared_user[],
-    setUserList(userlist: v1_shared_user[]),
-    updateRoomMessageSegment(roomid: RoomUUID, idx: number, messages: v1_shared_message_real[]),
-    setContextMenus(new_menus: v1_shared_context_menu_collection): void,
-    getCurrentView(): v1_shared_room | null,
-    getCurrentViewUUID(): RoomUUID | null
-    setCurrentView(room: RoomUUID): void,
-    getCurrentVoiceRoom(): v1_shared_room | null,
-    setCurrentVoiceRoom(room: RoomUUID | null),
-    getServerGroups(): v1_shared_groups_list,
-    setServerGroups(groups: v1_shared_groups_list): void,
-    onInviteCode(invite_code: string): void,
-    getWindowManager(): WindowManager | null,
+    get_room(roomid: RoomUUID): v1_shared_room | null,
+    get_room_list(): v1_shared_room[],
+    set_room_list(roomlist: v1_shared_room[]),
+    get_user_list(): v1_shared_user[],
+    set_user_list(userlist: v1_shared_user[]),
+    update_room_message_segment(roomid: RoomUUID, idx: number, messages: v1_shared_message_real[]),
+    set_context_menus(new_menus: v1_shared_context_menu_collection): void,
+    get_current_view(): v1_shared_room | null,
+    get_current_view_uuid(): RoomUUID | null
+    set_current_view(room: RoomUUID): void,
+    get_current_voice_room(): v1_shared_room | null,
+    set_current_voice_room(room: RoomUUID | null),
+    get_server_groups(): v1_shared_groups_list,
+    set_server_groups(groups: v1_shared_groups_list): void,
+    on_invite_code(invite_code: string): void,
+    get_window_manager(): WindowManager | null,
 
     get_connection_id(): ConnUUID,
 
-    isShowingPopup(): boolean,
+    is_showing_popup(): boolean,
 
     el: ClientHTML,
 
-    hidePopups(): void,
+    hide_popups(): void,
 
-    showApp(),
-    showLogin(),
-    showSignUp(),
-    addError(message: string),
+    show_app(),
+    show_login(),
+    show_sign_up(),
+    add_error(message: string),
 
-    getUserByUUID(uuid: UserUUID | null): v1_shared_user | null,
-    getUsersByPartialName(bit: string): v1_shared_user[],
-    loadMoreText(),
+    get_user_by_uuid(uuid: UserUUID | null): v1_shared_user | null,
+    get_users_by_partial_name(bit: string): v1_shared_user[],
+    load_more_text(),
 
     send: Sender,
     connect(): void,
 
-    hangUp(),
-    closeConnections(),
+    hang_up(),
+    close_connections(),
 
-    populateStreamsInVoiceRoom(): void,
-    replaceAllPeerMedia(): Promise<void>,
-    replacePeerMedia(userid: UserUUID): Promise<void>,
+    populate_streams_in_voice_room(): void,
+    replace_all_peer_media(): Promise<void>,
+    replace_peer_media(userid: UserUUID): Promise<void>,
 
-    showCustomWindow(custom_window: unknown),
-    closeCustomWindow(windowid: string): void,
+    show_custom_window(custom_window: unknown),
+    close_custom_window(windowid: string): void,
 
-    getLiveStream(userid: UserUUID): MediaStream | null,
-    getWebcamStream(userid: UserUUID): MediaStream | null,
+    get_live_stream(userid: UserUUID): MediaStream | null,
+    get_webcam_stream(userid: UserUUID): MediaStream | null,
 
-    userIsMe(user: UserUUID | null): boolean,
-    isInVoiceRoom(room: RoomUUID): boolean,
+    user_is_me(user: UserUUID | null): boolean,
+    is_in_voice_room(room: RoomUUID): boolean,
 
-    updateDeviceState(): void,
-    updateRemoteDeviceState(userid: UserUUID, has_video: boolean, has_audio: boolean),
+    update_device_state(): void,
+    update_remote_device_state(userid: UserUUID, has_video: boolean, has_audio: boolean),
 
-    startCall(userid: UserUUID, force_offer?: boolean),
-    createPeerConnection(userid: UserUUID): void,
-    getPeerConnection(userid: UserUUID): RTCPeerConnection | undefined,
+    start_call(userid: UserUUID, force_offer?: boolean),
+    create_peer_connection(userid: UserUUID): void,
+    get_peer_connection(userid: UserUUID): RTCPeerConnection | undefined,
 
     // Methods to change the client UI
-    cleanupStream(user: ConnUUID),
-    setWatching(user: UserUUID, watching: boolean),
-    setWatchingMe(userid: UserUUID, watching: boolean): Promise<void>,
-    populateRoom(),
-    populateRoomVideo(user: v1_shared_user),
-    populateUserList(),
-    populateRoomList(),
-    updatePerms(),
+    cleanup_stream(user: ConnUUID),
+    set_watching(user: UserUUID, watching: boolean),
+    set_watching_me(userid: UserUUID, watching: boolean): Promise<void>,
+    populate_room(),
+    populate_room_video(user: v1_shared_user),
+    populate_user_list(),
+    populate_room_list(),
+    update_perms(),
 }
 
 export interface VideoReqType {
@@ -437,17 +437,17 @@ export type RebuttalClientInternal = RebuttalClient & {
     remote_device_state: Map<UserUUID, { audio: boolean; video: boolean }>
     window_mgr: WindowManager | null,
     get_local_video_roles_by_mid(userid: UserUUID, pc: RTCPeerConnection): Map<string, MediaContentRole>,
-    ensureImpoliteVideoTransceiver(userid: UserUUID, role: MediaContentRole, remote_requested: boolean): Promise<void>,
+    ensure_impolite_video_transceiver(userid: UserUUID, role: MediaContentRole, remote_requested: boolean): Promise<void>,
 
-    updateAutocomplete(userlist: v1_shared_user[] | null),
+    update_autocomplete(userlist: v1_shared_user[] | null),
     autocomplete(userid: UserUUID | null),
-    amIWatching(userid: UserUUID),
-    isWatchingMe(userid: UserUUID): boolean,
+    am_i_watching(userid: UserUUID),
+    is_watching_me(userid: UserUUID): boolean,
 
-    restartStream(userid: UserUUID),
+    restart_stream(userid: UserUUID),
 
-    performBodyPix(net: BodyPix, canvas: HTMLCanvasElement, video: HTMLVideoElement): Promise<void>,
-    getEarliestTextSegment(roomid: RoomUUID): number | undefined,
+    perform_body_pix(net: BodyPix, canvas: HTMLCanvasElement, video: HTMLVideoElement): Promise<void>,
+    get_earliest_text_segment(roomid: RoomUUID): number | undefined,
 
     popup_change_message(message: v1_shared_message_real),
     has_perm(perm: string): boolean,
@@ -455,6 +455,6 @@ export type RebuttalClientInternal = RebuttalClient & {
     get_or_reconstitute(id: string, template: string, values: ReconstituteValues): HTMLElement,
     init: () => void,
     send_message: () => void,
-    updateConnectionOverlay(user: UserUUID, pc?: RTCPeerConnection),
-    populateVoiceLobby(room: v1_shared_room): void,
+    update_connection_overlay(user: UserUUID, pc?: RTCPeerConnection),
+    populate_voice_lobby(room: v1_shared_room): void,
 };

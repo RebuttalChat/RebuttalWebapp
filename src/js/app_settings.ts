@@ -73,94 +73,94 @@ export function create_app_settings(): AppSettings {
         audio_device,
         audio_echo_cancel,
         audio_noise_sup,
-        getDetectTalking() {
+        get_detect_talking() {
             return this.detect_talking;
         },
-        getDetectTalkingLevel() {
+        get_detect_talking_level() {
             return this.detect_talking_level;
         },
-        getTheme() {
+        get_theme() {
             return this.theme;
         },
-        getSoundTheme() {
+        get_sound_theme() {
             return this.sound_theme;
         },
-        getFont() {
+        get_font() {
             return this.font;
         },
-        getSfxVolume() {
+        get_sfx_volume() {
             return this.sfx_volume;
         },
-        getBlurUser() {
+        get_blur_user() {
             return this.blur_user;
         },
-        getHideDuplicateName() {
+        get_hide_duplicate_name() {
             return this.hide_dupe;
         },
-        getWebcamFlip() {
+        get_webcam_flip() {
             return this.flip_user;
         },
-        getCameraDevice() {
+        get_camera_device() {
             return this.webcam_device;
         },
-        getAudioDevice() {
+        get_audio_device() {
             return this.audio_device;
         },
-        getAudioEchoCancel() {
+        get_audio_echo_cancel() {
             return this.audio_echo_cancel;
         },
-        getAudioNoiseSuppress() {
+        get_audio_noise_suppress() {
             return this.audio_noise_sup;
         },
-        setDetectTalking(talking: boolean) {
+        set_detect_talking(talking: boolean) {
             this.detect_talking = talking;
             set_config("voicetrigger", talking);
         },
-        setDetectTalkingLevel(level: number) {
+        set_detect_talking_level(level: number) {
             this.detect_talking_level = level;
             set_config("voicetriggerlevel", level);
         },
-        setTheme(theme: string) {
+        set_theme(theme: string) {
             this.theme = theme;
             set_config("theme", theme);
         },
-        setSoundTheme(theme: string) {
+        set_sound_theme(theme: string) {
             this.sound_theme = theme;
             set_config("soundtheme", theme);
         },
-        setFont(font: string) {
+        set_font(font: string) {
             this.font = font;
             set_config("font", font);
         },
-        setSfxVolume(vol: number) {
+        set_sfx_volume(vol: number) {
             this.sfx_volume = vol;
             set_config("sfxvolume", vol);
         },
-        setBlurUser(blur: boolean) {
+        set_blur_user(blur: boolean) {
             this.blur_user = blur;
             set_config("blurwebcam", blur);
         },
-        setHideDuplicateName(hide: boolean) {
+        set_hide_duplicate_name(hide: boolean) {
             this.hide_dupe = hide;
             set_config("hidedupename", hide);
         },
-        setWebcamFlip(flip: boolean) {
+        set_webcam_flip(flip: boolean) {
             this.flip_user = flip;
             set_config("flipuser", flip);
         },
-        setCameraDevice(dev) {
+        set_camera_device(dev: string) {
             this.webcam_device = dev;
             set_config("cameradevice", dev);
         },
-        setAudioDevice(dev) {
+        set_audio_device(dev: string) {
             this.audio_device = dev;
             set_config("audiodevice", dev);
         },
-        setAudioEchoCancel(cancel) {
+        set_audio_echo_cancel(cancel: boolean) {
             this.audio_echo_cancel = cancel;
             set_config("echocancel", cancel);
         },
-        setAudioNoiseSuppress(suppress) {
+        set_audio_noise_suppress(suppress: boolean) {
             this.audio_noise_sup = suppress;
             set_config("noisesuppress", suppress);
         },

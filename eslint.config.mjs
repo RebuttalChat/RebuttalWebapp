@@ -48,6 +48,11 @@ export default defineConfig([
           format: ["snake_case"],
           leadingUnderscore: 'allow',
         },
+        {
+          selector: "method",
+          format: ["snake_case"],
+          leadingUnderscore: 'allow'
+        },
       ],
     },
   },

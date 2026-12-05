@@ -48,7 +48,7 @@ function show_if_non_empty(
     e: MouseEvent,
 ): void {
     if (list.length > 0) {
-        client.getApp().show_context_menu(list, e);
+        client.get_app().show_context_menu(list, e);
     }
 }
 export function bind_livestream_context_menu(
@@ -63,11 +63,11 @@ export function bind_livestream_context_menu(
         const list = collect_plugin_items(client, 'livestream', user.id);
 
         if (watching) {
-            if (!client.userIsMe(user.id)) {
+            if (!client.user_is_me(user.id)) {
                 list.push({
                     text: 'Stop watching',
                     callback: () => {
-                        client.setWatching(user.id, false);
+                        client.set_watching(user.id, false);
                     },
                     class: 'contextstopstream',
                 });
@@ -76,7 +76,7 @@ export function bind_livestream_context_menu(
                 list.push({
                     text: 'Fullscreen',
                     callback: () => {
-                        client.getApp().setFullscreenElement(livestream_video, {
+                        client.get_app().set_fullscreen_element(livestream_video, {
                             userid: user.id,
                             type: FullscreenType.LIVESTREAM,
                         });
@@ -88,7 +88,7 @@ export function bind_livestream_context_menu(
             list.push({
                 text: 'Watch',
                 callback: () => {
-                    client.setWatching(user.id, true);
+                    client.set_watching(user.id, true);
                 },
                 class: 'contextstartstream',
             });
@@ -115,7 +115,7 @@ export function bind_user_context_menu(
                 callback: () => {
                     client.window_mgr?.open_set_user_group(
                         user.name,
-                        Object.keys(client.getServerGroups()),
+                        Object.keys(client.get_server_groups()),
                         (group_name) => {
                             client.send.set_user_group(user.id, group_name);
                         },
@@ -250,7 +250,7 @@ export function bind_message_context_menu(
         const value_id = `${message.roomid}:${msg_idx}`;
         const list = collect_plugin_items(client, 'message', value_id);
 
-        if (message.userid === client.getUserUUID() || client.has_perm('changeMessage')) {
+        if (message.userid === client.get_user_uuid() || client.has_perm('changeMessage')) {
             list.push({
                 text: 'Edit Message',
                 callback: () => {
@@ -259,7 +259,7 @@ export function bind_message_context_menu(
                 class: 'contexteditmessage',
             });
         }
-        if (message.userid === client.getUserUUID() || client.has_perm('removeMessage')) {
+        if (message.userid === client.get_user_uuid() || client.has_perm('removeMessage')) {
             list.push({
                 text: 'Delete Message',
                 callback: () => {

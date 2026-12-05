@@ -25,7 +25,7 @@ export interface LocalWindowAction {
     label: string;
     style?: 'default' | 'suggested' | 'destructive';
     closeWindow?: boolean;
-    onClick: () => void;
+    on_click: () => void;
 }
 
 export interface LocalWindowSpec {
@@ -191,7 +191,7 @@ export function create_window_manager(
             backdrop_el.style.display = 'none';
         }
         rebuild_sidebar_rows();
-        client.populateRoomList();
+        client.populate_room_list();
     }
 
     function close(windowid: string): void {
@@ -290,7 +290,7 @@ export function create_window_manager(
                 btn.className = 'window-btn window-btn-' + (act.style ?? 'default');
                 btn.onclick = () => {
 
-                    act.onClick();
+                    act.on_click();
                     if (act.closeWindow) {
                         hide_overlay();
                     }
@@ -338,13 +338,13 @@ export function create_window_manager(
                     label: 'Cancel',
                     style: 'default',
                     closeWindow: true,
-                    onClick: () => { },
+                    on_click: () => { },
                 },
                 {
                     label: 'Save',
                     style: 'suggested',
                     closeWindow: false,
-                    onClick: commit,
+                    on_click: commit,
                 },
             ],
         });
@@ -386,13 +386,13 @@ export function create_window_manager(
                     label: 'Cancel',
                     style: 'default',
                     closeWindow: true,
-                    onClick: () => { },
+                    on_click: () => { },
                 },
                 {
                     label: 'Create',
                     style: 'suggested',
                     closeWindow: false,
-                    onClick: commit,
+                    on_click: commit,
                 },
             ],
         });
@@ -426,13 +426,13 @@ export function create_window_manager(
                     label: 'Close',
                     style: 'default',
                     closeWindow: true,
-                    onClick: () => { },
+                    on_click: () => { },
                 },
                 {
                     label: 'Generate Invite',
                     style: 'suggested',
                     closeWindow: false,
-                    onClick: () => {
+                    on_click: () => {
                         const chosen = group_select?.value ?? '';
                         if (chosen) {
                             on_request_invite(chosen);
@@ -489,13 +489,13 @@ export function create_window_manager(
                     label: 'Cancel',
                     style: 'default',
                     closeWindow: true,
-                    onClick: () => { },
+                    on_click: () => { },
                 },
                 {
                     label: 'Rename',
                     style: 'suggested',
                     closeWindow: false,
-                    onClick: commit,
+                    on_click: commit,
                 },
             ],
         });
@@ -532,13 +532,13 @@ export function create_window_manager(
                     label: 'Cancel',
                     style: 'default',
                     closeWindow: true,
-                    onClick: () => { },
+                    on_click: () => { },
                 },
                 {
                     label: 'Apply',
                     style: 'suggested',
                     closeWindow: true,
-                    onClick: () => {
+                    on_click: () => {
                         if (select?.value) {
                             on_apply(select.value);
                         }
@@ -579,13 +579,13 @@ export function create_window_manager(
                     label: 'Cancel',
                     style: 'default',
                     closeWindow: true,
-                    onClick: () => { },
+                    on_click: () => { },
                 },
                 {
                     label: confirm_label,
                     style: 'destructive',
                     closeWindow: true,
-                    onClick: () => {
+                    on_click: () => {
                         on_confirm(checkbox?.checked ?? false);
                     },
                 },
@@ -803,14 +803,14 @@ export function create_window_manager(
                     opts.push(...node.options);
                 } else if (node.type === 'userselect') {
                     if (node.allowNone) opts.push({ label: 'None', value: '' });
-                    const sorted = [...client.getUserList()].sort((a, b) =>
+                    const sorted = [...client.get_user_list()].sort((a, b) =>
                         a.name.localeCompare(b.name),
                     );
                     for (const u of sorted) opts.push({ label: u.name, value: u.id });
                 } else {
                     if (node.allowNone) opts.push({ label: 'None', value: '' });
                     const filter = node.roomType ?? 'any';
-                    for (const r of client.getRoomList()) {
+                    for (const r of client.get_room_list()) {
                         if (filter === 'any' || r.type === filter) {
                             opts.push({ label: r.name, value: r.id });
                         }
