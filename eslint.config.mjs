@@ -6,24 +6,8 @@ import eslint from "@eslint/js";
 import jest from "eslint-plugin-jest";
 
 export default defineConfig([
-  globalIgnores(["*.mjs", "*.js"]),
-  {
-    files: ["**/*.test.ts"],
-    ...jest.configs["flat/recommended"],
-    rules: {
-      ...jest.configs["flat/recommended"].rules,
-      "jest/consistent-test-it": "warn",
-      "jest/expect-expect": "warn",
-      "jest/max-nested-describe": 1,
-      "jest/no-standalone-expect": "warn",
-      "jest/prefer-expect-assertions": "warn",
-      "jest/prefer-importing-jest-globals": "error",
-      "jest/prefer-lowercase-title": "warn",
-      "jest/prefer-to-have-length": "warn",
-      "jest/require-to-throw-message": "warn",
-      "jest/no-done-callback": "off",
-    },
-  },
+  globalIgnores(["dist/**", "*.mjs", "*.js"]),
+
   {
     files: ["**/*.ts"],
     rules: {
@@ -56,12 +40,31 @@ export default defineConfig([
       ],
     },
   },
+  {
+    files: ["**/*.test.ts"],
+    ...jest.configs["flat/recommended"],
+    rules: {
+      ...jest.configs["flat/recommended"].rules,
+      "jest/consistent-test-it": "warn",
+      "jest/expect-expect": "warn",
+      "jest/max-nested-describe": 1,
+      "jest/no-standalone-expect": "warn",
+      "jest/prefer-expect-assertions": "warn",
+      "jest/prefer-importing-jest-globals": "error",
+      "jest/prefer-lowercase-title": "warn",
+      "jest/prefer-to-have-length": "warn",
+      "jest/require-to-throw-message": "warn",
+      "jest/no-done-callback": "off",
+    },
+  },
   eslint.configs.recommended,
   tseslint.configs.recommendedTypeChecked,
   {
     languageOptions: {
       parserOptions: {
-        projectService: true,
+        projectService: {
+          allowDefaultProject: ["test/*.ts"],
+        },
       },
     },
   },

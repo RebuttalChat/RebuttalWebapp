@@ -64,19 +64,20 @@ class SoundReader {
         this.script.disconnect();
     };
 }
-
 export function create_sound_reader(src: MediaStream) {
     const sreader = new SoundReader(new AudioContext());
+    let last_talking: boolean | null = null;
     sreader.connect_to_source(src, () => {
         // eslint-disable-next-line @typescript-eslint/no-unused-vars
         const timer_id = setInterval(() => {
-            if (sreader.talked) {
-                for (const client of window.rebuttal_app.get_all_clients()) {
-                    client.send.talking(true);
-                }
-            } else {
-                for (const client of window.rebuttal_app.get_all_clients()) {
-                    client.send.talking(false);
+            const talking = sreader.talked;
+            if (talking === last_talking) {
+                return;
+            }
+            last_talking = talking;
+            for (const client of window.rebuttal_app.get_all_clients()) {
+                if (client.get_current_voice_room() != null) {
+                    client.send.peer_device_state({ talking });
                 }
             }
         }, 200);

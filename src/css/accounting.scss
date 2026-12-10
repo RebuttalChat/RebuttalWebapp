@@ -1,7 +1,6 @@
-@use "theme" with (
-    $col1: beige,
-    $col2: white,
-    $highlight: brown,
+@use "theme" with ($col1: #f5f1e6,
+    $col2: #ffffff,
+    $highlight: #d8cfc0,
     $iconsize: 24px,
 );
 
@@ -14,4 +13,171 @@
 
 body {
     font-family: Tahoma, sans-serif;
+    color: #2b2118;
+}
+
+.serverpane {
+    background-color: #ebe4d5;
+    border-right: 1px solid #c7bba8;
+}
+
+.room-list {
+    background-color: #f5f1e6;
+    border-right: 1px solid #c7bba8;
+}
+
+.user-list {
+    background-color: #f5f1e6;
+    border-left: 1px solid #c7bba8;
+}
+
+.chatroominput {
+    border-top: 2px solid #8c735b;
+    background-color: #ffffff;
+}
+
+.login-view,
+.signup-view,
+.add_server_room form,
+.popup-container,
+.settings,
+.server,
+.invite,
+.popupcustom,
+.window-card,
+.voice-lobby {
+    border: 1px solid #b8aa96;
+    border-radius: 4px;
+}
+
+.settingbutton,
+.serverbutton {
+    background-color: #f5f1e6;
+    border: 1px solid #b8aa96;
+}
+
+.room-selector,
+.user-selector {
+    padding: 3px 6px;
+    border-bottom: 1px solid #e6dfd1;
+}
+
+.room-selector:nth-child(even),
+.user-selector:nth-child(even),
+.window-row-between:nth-child(even) {
+    background-color: #ebe4d5;
+}
+
+.room-selector:hover,
+.user-selector:hover,
+.room-add:hover,
+.user-add:hover,
+.contextmenuitem:hover {
+    background-color: #e2d6c1;
+    color: #1f160f;
+}
+
+.room-selector.selected {
+    background-color: #d6c5a9;
+    border-left: 3px solid #6b4423;
+    font-weight: bold;
+}
+
+.message>* {
+    border-bottom: 1px solid #ece6da;
+    padding-top: 3px;
+    padding-bottom: 3px;
+}
+
+.message.message-even>* {
+    background-color: #f7f4ec;
+}
+
+
+.message:hover>* {
+    background-color: #efe8d8;
+}
+
+.message.tagged>* {
+    background-color: #f3e5ab;
+}
+
+.useronline,
+.usertalking {
+    color: #6b4423;
+    font-weight: bold;
+}
+
+.tab {
+    background-color: #ebe4d5;
+    border: 1px solid #b8aa96;
+    border-radius: 4px 4px 0 0;
+    color: #2b2118;
+    cursor: pointer;
+}
+
+.tab.selected {
+    background-color: #ffffff;
+    border-bottom-color: #ffffff;
+    font-weight: bold;
+    color: #6b4423;
+}
+
+input[type=text],
+input[type=password],
+input[type=email],
+input[type=number],
+textarea,
+select {
+    background-color: #ffffff;
+    border: 1px solid #b8aa96;
+    border-radius: 2px;
+    color: #2b2118;
+    font-family: Tahoma, sans-serif;
+    padding: 4px 6px;
+}
+
+input:focus,
+textarea:focus,
+select:focus {
+    outline: none;
+    border-color: #6b4423;
+    background-color: #fffdf7;
+}
+
+textarea.chatroominputtext {
+    border: none;
+}
+
+button,
+input[type=button],
+input[type=submit],
+input[type=reset],
+.window-btn,
+.voice-lobby-join,
+.watchstreambutton {
+    background-color: #f5f1e6;
+    border: 1px solid #8c735b;
+    border-radius: 2px;
+    color: #2b2118;
+    font-family: Tahoma, sans-serif;
+    padding: 4px 10px;
+    cursor: pointer;
+}
+
+button:hover,
+input[type=button]:hover,
+input[type=submit]:hover,
+input[type=reset]:hover,
+.window-btn:hover,
+.voice-lobby-join:hover,
+.watchstreambutton:hover {
+    background-color: #e2d6c1;
+    border-color: #6b4423;
+}
+
+.window-btn-suggested {
+    background-color: #d6c5a9;
+    border-color: #6b4423;
+    font-weight: bold;
 }

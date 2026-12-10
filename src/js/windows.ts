@@ -129,12 +129,18 @@ export function create_window_manager(
 
     function sync_bell_button(auto_focus: boolean): void {
         if (!bell_btn) return;
+        const theme = client.get_app().get_settings().get_theme();
+        const icon_file = auto_focus ? 'bellon.svg' : 'belloff.svg';
         bell_btn.setAttribute('aria-pressed', auto_focus ? 'true' : 'false');
         bell_btn.classList.toggle('muted', !auto_focus);
-        bell_btn.textContent = auto_focus ? '🔔' : '🔕';
+        const img = bell_btn.querySelector('img');
+        if (img) {
+            img.dataset.src = icon_file;
+            img.src = `img/${theme}/${icon_file}`;
+        }
         bell_btn.title = auto_focus
             ? 'Auto-focus when updated'
-            : "Updates muted (won't steal focus)";
+            : "Muted";
     }
 
     function rebuild_sidebar_rows(): void {
@@ -166,10 +172,14 @@ export function create_window_manager(
             row.classList.toggle('selected', active_window_id === wid);
             row.classList.toggle('unread', entry.unread_update);
 
-            const icon = row.querySelector('.plugin-window-icon');
+            const icon = row.querySelector<HTMLImageElement>('.plugin-window-icon');
             if (icon) {
-                icon.textContent = entry.auto_focus ? '⚙' : '🔕';
+                const theme = client.get_app().get_settings().get_theme();
+                const icon_file = entry.auto_focus ? 'settingbutton.svg' : 'belloff.svg';
+                icon.dataset.src = icon_file;
+                icon.src = `img/${theme}/${icon_file}`;
             }
+
             const label = row.querySelector('.room-selector-text');
             if (label) {
                 label.textContent = entry.window.title;
@@ -244,7 +254,7 @@ export function create_window_manager(
         };
 
         const emit_input = (inputid: string, value: string): void => {
-            client.send.window_input(entry.window.windowid, inputid, value, collect_all());
+            client.send.window_input(entry.window.window_id, inputid, value, collect_all());
         };
 
         body_host.appendChild(render_node(entry.window.body, getters, emit_input));
@@ -603,7 +613,7 @@ export function create_window_manager(
         btn.className = 'window-btn window-btn-' + (spec.style ?? 'default');
         btn.onclick = () => {
             emit_input(spec.id, 'clicked');
-            if (spec.closeWindow && active_window_id) {
+            if (spec.close_window && active_window_id) {
                 close(active_window_id);
             }
         };
@@ -746,7 +756,7 @@ export function create_window_manager(
                 inp.style.flex = '1';
                 const val_lbl = document.createElement('span');
                 val_lbl.textContent = String(node.value);
-                if (node.showValue === false) val_lbl.style.display = 'none';
+                if (node.show_value === false) val_lbl.style.display = 'none';
                 getters.set(node.id, () => inp.value);
                 inp.oninput = () => {
                     val_lbl.textContent = inp.value;
@@ -802,14 +812,14 @@ export function create_window_manager(
                 if (node.type === 'select') {
                     opts.push(...node.options);
                 } else if (node.type === 'userselect') {
-                    if (node.allowNone) opts.push({ label: 'None', value: '' });
+                    if (node.allow_none) opts.push({ label: 'None', value: '' });
                     const sorted = [...client.get_user_list()].sort((a, b) =>
                         a.name.localeCompare(b.name),
                     );
                     for (const u of sorted) opts.push({ label: u.name, value: u.id });
                 } else {
-                    if (node.allowNone) opts.push({ label: 'None', value: '' });
-                    const filter = node.roomType ?? 'any';
+                    if (node.allow_none) opts.push({ label: 'None', value: '' });
+                    const filter = node.room_type ?? 'any';
                     for (const r of client.get_room_list()) {
                         if (filter === 'any' || r.type === filter) {
                             opts.push({ label: r.name, value: r.id });
@@ -834,7 +844,7 @@ export function create_window_manager(
                         id: node.id,
                         label: node.label,
                         style: node.style,
-                        closeWindow: node.closeWindow,
+                        close_window: node.close_window,
                     },
                     emit_input,
                 );
@@ -842,7 +852,7 @@ export function create_window_manager(
         }
     }
     function present(window: v1_shared_custom_window): void {
-        const wid = window.windowid;
+        const wid = window.window_id;
         const currently_open =
             backdrop_el !== null &&
             backdrop_el.style.display !== 'none' &&

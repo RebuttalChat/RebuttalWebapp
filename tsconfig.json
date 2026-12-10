@@ -18,6 +18,9 @@
     "esModuleInterop": true,
     "outDir": "./dist",
     "paths": {
+      "rebuttal-protocol/*": [
+        "./protocol/*"
+      ],
       "*": [
         "./node_modules/*"
       ]

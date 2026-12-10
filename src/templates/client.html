@@ -1,7 +1,7 @@
 <div id="{{client}}-client-view" class="client-view">
     <div class="popup-blur" id="{{client}}-popup-blur">
         <div class="popup-container" id="{{client}}-popup-container">
-            <img id="{{client}}-popup-close" img src="img/{{theme}}/cross.svg" data-src="cross.svg">
+            <img id="{{client}}-popup-close" src="img/{{theme}}/cross.svg" data-src="cross.svg">
             <form id='{{client}}-create-room' class='popup popupcreateroom'>
                 <label for='{{client}}-create-room-name'>Room name</label>
                 <input type='text' id='{{client}}-create-room-name' />
@@ -83,12 +83,13 @@
                     </div>
                 </div>
             </div>
-            <div id="{{client}}-drag-and-drop-outer">
-                <div id="{{client}}-drag-and-drop">
+            <div id="{{client}}-drag-and-drop-outer" class="chatroominputdraganddropouter">
+                <div id="{{client}}-drag-and-drop" class="chatroominputdraganddrop">
                     <img src="" id="{{client}}-drag-and-drop-img" alt="Pending user uploaded image">
-                    <div id="{{client}}-drag-and-drop-cancel"></div>
+                    <div id="{{client}}-drag-and-drop-cancel" class="chatroominputdraganddropclose"></div>
                 </div>
             </div>
+
             <form id="{{client}}-text-input-form" class="chatroominput">
                 <textarea id="{{client}}-text-input" class="text-input chatroominputtext"></textarea>
                 <input type="image" alt="Send Message" src="img/{{theme}}/send.svg" value="Send">
