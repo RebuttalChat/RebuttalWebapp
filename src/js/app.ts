@@ -11,8 +11,7 @@ import {
     type AppHTML,
     type ClientCredentials,
     type exact_device,
-    type ConnUUID
-} from "./types";
+} from "./types.ts";
 import { create_app_settings } from "./app_settings";
 import app_context_menu_item from "../templates/app_context_menu_item.html";
 import { v4 as uuidv4 } from 'uuid';
@@ -21,6 +20,7 @@ import { parser } from "./parser";
 import { create_sound_reader } from "./sound_reader";
 import { init_settings_ui } from "./settings_ui";
 import { init_server_settings_ui } from "./server_settings_ui";
+import { ConnUUID } from "../../protocol/iface/v0/shared.iface.ts";
 
 export function create_app(no_init = false) {
     // Functions in Internal app should not be called from outside and are intended ONLY to assist readability and deduplication
@@ -304,8 +304,10 @@ export function create_app(no_init = false) {
             this.local_live_stream.getTracks().forEach(track => track.stop());
             this.local_live_stream = null;
             for (const client of this.get_all_clients()) {
-                client.send.golive(false, "");
-                void client.replace_all_peer_media();
+                if (client.get_current_voice_room() != null) {
+                    client.send.peer_device_state({ livestream: null });
+                    void client.replace_all_peer_media();
+                }
             }
         },
         ensure_livestream_permission() {
@@ -341,8 +343,10 @@ export function create_app(no_init = false) {
                             this.update_device_state();
                         });
                         for (const client of this.get_all_clients()) {
-                            client.send.golive(true, livelabel);
-                            void client.replace_all_peer_media();
+                            if (client.get_current_voice_room() != null) {
+                                client.send.peer_device_state({ livestream: livelabel });
+                                void client.replace_all_peer_media();
+                            }
                         }
                         this.update_device_state();
                     }).catch(() => {

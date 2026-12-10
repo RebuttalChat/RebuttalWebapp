@@ -5,8 +5,15 @@ const tsJestTransformCfg = createDefaultPreset().transform;
 /** @type {import("jest").Config} **/
 export default {
   testEnvironment: "jsdom",
+  moduleNameMapper: {
+    "^rebuttal-protocol/(.*)$": "<rootDir>/protocol/$1",
+  },
   transform: {
     ...tsJestTransformCfg,
-    "^.+\\.(html)$": "jest-transform-stub"
+    "^.+\\.js$": ["ts-jest", { tsconfig: { allowJs: true } }],
+    "^.+\\.(html)$": "jest-transform-stub",
   },
+  transformIgnorePatterns: [
+    "/node_modules/(?!(uuid)/)",
+  ],
 };

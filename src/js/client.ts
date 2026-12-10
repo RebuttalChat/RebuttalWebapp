@@ -1,7 +1,13 @@
 // Instance of types.ts RebuttalClient
 import { handle_message } from './protocol';
 import { create_sender } from './sender';
-import { ServerState, type RebuttalClientInternal, type RebuttalApp, FullscreenType, type ClientCredentials, type ConnUUID, MediaContentRole } from './types';
+import {
+    ServerState,
+    type RebuttalClientInternal,
+    type RebuttalApp, FullscreenType,
+    type ClientCredentials,
+    type MediaContentRole,
+} from './types.ts';
 import client_template from '../templates/client.html';
 import client_template_text_segment from '../templates/client-text-segment.html';
 import client_template_text_message from '../templates/client-text-message.html';
@@ -14,7 +20,22 @@ import client_template_lobby_user from '../templates/voice-lobby-user.html';
 import app_template_server_icon from '../templates/app_server_icon.html';
 import { drawBokehEffect, load } from '@tensorflow-models/body-pix';
 import * as tf from '@tensorflow/tfjs';
-import { type v1_shared_context_menu_collection, type RoomUUID, type UserUUID, type v1_shared_message_real, type v1_shared_room, type v1_shared_user, type v1_shared_custom_window, type v1_shared_groups_list } from 'rebuttal-protocol/iface/v1/shared.iface';
+import { v4 as uuidv4 } from 'uuid';
+import type { ConnUUID, v0_shared_device } from 'rebuttal-protocol/iface/v0/shared.iface';
+import type {
+    v1_shared_context_menu_collection,
+    RoomUUID,
+    UserUUID,
+    v1_shared_message_real,
+    v1_shared_room,
+    v1_shared_user,
+    v1_shared_custom_window,
+    v1_shared_groups_list,
+    v1_shared_device_metadata,
+    v1_shared_upload,
+    v1_shared_server_config,
+    PeerUUID,
+} from 'rebuttal-protocol/iface/v1/shared.iface';
 import { stamp_video_content_by_mid } from './sdp_content';
 import { create_window_manager, type WindowManager } from './windows';
 import {
@@ -26,9 +47,48 @@ import {
 } from './context_menus';
 import { refresh_server_settings_ui } from './server_settings_ui';
 
+function detect_device_descriptor(is_electron: boolean): v0_shared_device {
+    const ua = navigator.userAgent || '';
+    let os = 'Unknown';
+    if (/Windows/i.test(ua)) os = 'Windows';
+    else if (/Mac OS X|Macintosh/i.test(ua)) os = 'macOS';
+    else if (/Android/i.test(ua)) os = 'Android';
+    else if (/iPhone|iPad|iPod/i.test(ua)) os = 'iOS';
+    else if (/Linux/i.test(ua)) os = 'Linux';
+
+    const type: 'desktop' | 'mobile' | 'other' = is_electron
+        ? 'desktop'
+        : (/Android|iPhone|iPad|iPod|Mobile/i.test(ua) ? 'mobile' : 'other');
+
+    return {
+        os,
+        client: is_electron ? 'Rebuttal Desktop' : 'Rebuttal WebApp',
+        type,
+    };
+}
+
+function load_or_create_conn_uuid(origin: string, provided?: ConnUUID): ConnUUID {
+    if (provided) {
+        return provided;
+    }
+    const key = `rebuttal_conn_uuid_${origin}`;
+    try {
+        const existing = window.localStorage.getItem(key);
+        if (existing) {
+            return existing;
+        }
+        const generated = uuidv4();
+        window.localStorage.setItem(key, generated);
+        return generated;
+    } catch {
+        return uuidv4();
+    }
+}
 
 console.log('Using TensorFlow backend: ', tf.getBackend());
 export function create_client(connection_id: ConnUUID, app: RebuttalApp, hostname: URL, credentials: ClientCredentials) {
+    const initial_conn_uuid = load_or_create_conn_uuid(hostname.origin, credentials.conn_uuid);
+    const initial_device = credentials.device ?? detect_device_descriptor(app.is_running_in_electron());
     let reconnect_time = 500;
     // Create room HTML.
     const app_window = document.getElementById("appWindow");
@@ -111,11 +171,23 @@ export function create_client(connection_id: ConnUUID, app: RebuttalApp, hostnam
         state: ServerState.NO_CONNECTION,
         server_image_url: "",
         server_name: "",
+        server_motd: "",
+        session_conn_uuid: initial_conn_uuid,
+        device_descriptor: initial_device,
+        pending_auth_action: null,
+        two_factor_enabled: false,
+        pending_two_factor_secret: null,
+        pending_two_factor_uri: null,
+        devices: [],
+        uploads: [],
+        server_config: null,
         user_uuid: null,
+        peer_id: null,
         user_friendly_name: "",
         user_email: "",
         user_permissions: [],
         server_groups: {},
+
         i_am_watching: [],
         watching_me: [],
         last_chat_y_pos: 0,
@@ -137,7 +209,7 @@ export function create_client(connection_id: ConnUUID, app: RebuttalApp, hostnam
         autoconnect: credentials.autoconnect,
         invite: credentials.invite,
         skip_scroll_calc: false,
-        pending_calls: new Set<UserUUID>(),
+        pending_calls: new Set<PeerUUID>(),
         pending_candidates: new Map(),
         remote_video_roles: new Map(),
         local_video_transceivers: new Map(),
@@ -210,6 +282,26 @@ export function create_client(connection_id: ConnUUID, app: RebuttalApp, hostnam
             this.el.login_view.style.display = "";
             this.el.signup_view.style.display = 'none';
         },
+        show_login_two_factor() {
+            this.show_login();
+            this.el.login_reply.textContent = "Enter your 6-digit authenticator code to finish signing in.";
+            const existing_input = document.getElementById(this.connection_id + "-login-2fa-code") as HTMLInputElement | null;
+            if (existing_input) {
+                existing_input.style.display = '';
+                existing_input.value = '';
+                existing_input.focus();
+                return;
+            }
+            const code_input = document.createElement('input');
+            code_input.id = this.connection_id + "-login-2fa-code";
+            code_input.type = "text";
+            code_input.inputMode = "numeric";
+            code_input.autocomplete = "one-time-code";
+            code_input.placeholder = "6-digit 2FA code";
+            code_input.maxLength = 6;
+            this.el.login_password.insertAdjacentElement('afterend', code_input);
+            code_input.focus();
+        },
         add_error(message: string) {
             this.el.login_reply.innerHTML = this.el.signup_reply.innerHTML = this.el.signup_reply.innerHTML + "\n" + message;
         },
@@ -229,12 +321,89 @@ export function create_client(connection_id: ConnUUID, app: RebuttalApp, hostnam
         get_server_image: function (): string {
             return this.server_image_url;
         },
+        set_server_image(img_url: string): void {
+            this.server_image_url = img_url;
+            this.el.login_image.src = img_url;
+            this.el.signup_image.src = img_url;
+        },
         get_server_name: function (): string {
             return this.server_name;
+        },
+        set_server_name(name: string): void {
+            this.server_name = name;
+        },
+        get_server_motd: function (): string {
+            return this.server_motd;
+        },
+        set_server_motd(motd: string): void {
+            this.server_motd = motd;
+            this.el.login_desc.textContent = motd;
+            this.el.signup_desc.textContent = motd;
         },
         get_server_url: function (): URL {
             return this.hostname;
         },
+        get_session_conn_uuid(): ConnUUID {
+            return this.session_conn_uuid;
+        },
+        rotate_session_conn_uuid(): ConnUUID {
+            const next = uuidv4();
+            this.session_conn_uuid = next;
+            try {
+                window.localStorage.setItem(`rebuttal_conn_uuid_${this.hostname.origin}`, next);
+            } catch {
+
+                // ignore storage errors
+            }
+            return next;
+        },
+
+        get_device_descriptor(): v0_shared_device {
+            return this.device_descriptor;
+        },
+        get_two_factor_enabled(): boolean {
+            return this.two_factor_enabled;
+        },
+        set_two_factor_enabled(enabled: boolean): void {
+            this.two_factor_enabled = enabled;
+            if (enabled) {
+                this.pending_two_factor_secret = null;
+                this.pending_two_factor_uri = null;
+            }
+            refresh_server_settings_ui();
+            document.dispatchEvent(new CustomEvent('rebuttal:2fa-updated', { detail: { client: this } }));
+        },
+        on_two_factor_setup_challenge(secret: string, otpauth_uri: string): void {
+            this.pending_two_factor_secret = secret;
+            this.pending_two_factor_uri = otpauth_uri;
+            refresh_server_settings_ui();
+            document.dispatchEvent(new CustomEvent('rebuttal:2fa-challenge', { detail: { client: this, secret, otpauth_uri } }));
+        },
+        get_devices(): v1_shared_device_metadata[] {
+            return this.devices;
+        },
+        set_devices(devices: v1_shared_device_metadata[]): void {
+            this.devices = devices;
+            refresh_server_settings_ui();
+            document.dispatchEvent(new CustomEvent('rebuttal:devices-updated', { detail: { client: this } }));
+        },
+        get_uploads(): v1_shared_upload[] {
+            return this.uploads;
+        },
+        set_uploads(uploads: v1_shared_upload[]): void {
+            this.uploads = uploads;
+            refresh_server_settings_ui();
+            document.dispatchEvent(new CustomEvent('rebuttal:uploads-updated', { detail: { client: this } }));
+        },
+        get_server_config(): v1_shared_server_config | null {
+            return this.server_config;
+        },
+        set_server_config(config: v1_shared_server_config): void {
+            this.server_config = config;
+            refresh_server_settings_ui();
+            document.dispatchEvent(new CustomEvent('rebuttal:server-config-updated', { detail: { client: this } }));
+        },
+
         get_user_uuid: function (): UserUUID | null {
             return this.user_uuid;
         },
@@ -255,8 +424,8 @@ export function create_client(connection_id: ConnUUID, app: RebuttalApp, hostnam
             const perms = new Set<string>();
             for (const items of this.context_menus.values()) {
                 for (const item of items) {
-                    if (item.permissionRequired && item.permissionRequired.trim().length > 0) {
-                        perms.add(item.permissionRequired.trim());
+                    if (item.permission_required && item.permission_required.length > 0) {
+                        perms.add(item.permission_required);
                     }
                 }
             }
@@ -266,6 +435,7 @@ export function create_client(connection_id: ConnUUID, app: RebuttalApp, hostnam
         update_perms() {
             this.el.add_room_button.style.display = this.has_perm("createRoom") ? '' : 'none';
             this.el.add_user_button.style.display = this.has_perm("inviteUserAny") ? '' : 'none';
+            refresh_server_settings_ui();
         },
         get_server_groups(): v1_shared_groups_list {
             return this.server_groups;
@@ -324,8 +494,8 @@ export function create_client(connection_id: ConnUUID, app: RebuttalApp, hostnam
             this.context_menus.clear();
             this.context_menus.set('user', new_menus.user ?? []);
             this.context_menus.set('room', new_menus.room ?? []);
-            this.context_menus.set('textroom', new_menus.textroom ?? []);
-            this.context_menus.set('voiceroom', new_menus.voiceroom ?? []);
+            this.context_menus.set('textroom', new_menus.text_room ?? []);
+            this.context_menus.set('voiceroom', new_menus.voice_room ?? []);
             this.context_menus.set('message', new_menus.message ?? []);
         },
         get_current_view: function (): v1_shared_room | null {
@@ -370,17 +540,6 @@ export function create_client(connection_id: ConnUUID, app: RebuttalApp, hostnam
         },
         is_showing_popup: function (): boolean {
             throw new Error('Function not implemented.');
-        },
-        get_user_by_uuid: function (uuid: string | null): v1_shared_user | null {
-            if (uuid == null) {
-                return null;
-            }
-            for (const user of this.user_list) {
-                if (user.id == uuid) {
-                    return user;
-                }
-            }
-            return null;
         },
         get_users_by_partial_name: function (bit: string): v1_shared_user[] {
             const ret: v1_shared_user[] = [];
@@ -464,24 +623,25 @@ export function create_client(connection_id: ConnUUID, app: RebuttalApp, hostnam
             const vr = this.get_current_voice_room();
             if (vr != null) {
                 const promises: Promise<void>[] = [];
-                for (const user of vr.userlist) {
-                    promises.push(this.replace_peer_media(user.id));
+                for (const peer_id of vr.peers) {
+                    if (!this.peer_is_me(peer_id)) {
+                        promises.push(this.replace_peer_media(peer_id));
+                    }
                 }
                 await Promise.all(promises);
             }
             this.populate_room();
         },
-
-        async replace_peer_media(user: UserUUID, in_answer = false): Promise<void> {
-            const pc = this.peer_connection.get(user);
-            if (!pc) {
+        async replace_peer_media(peer_id: PeerUUID, in_answer = false): Promise<void> {
+            const pc = this.peer_connection.get(peer_id);
+            if (!pc || !this.peer_id) {
                 return;
             }
-            const is_polite = Boolean(this.user_uuid && this.user_uuid < user);
+            const is_polite = this.peer_id < peer_id;
             const was_ready = pc.remoteDescription != null;
-            const slots = this.local_video_transceivers.get(user) ?? {};
-            this.local_video_transceivers.set(user, slots);
-            const remote_roles = this.remote_video_roles.get(user);
+            const slots = this.local_video_transceivers.get(peer_id) ?? {};
+            this.local_video_transceivers.set(peer_id, slots);
+            const remote_roles = this.remote_video_roles.get(peer_id);
 
             for (const tr of pc.getTransceivers()) {
                 if (!tr.mid) continue;
@@ -517,33 +677,14 @@ export function create_client(connection_id: ConnUUID, app: RebuttalApp, hostnam
                         if (tr.direction !== "sendrecv") {
                             tr.direction = "sendrecv";
                             if (is_polite && was_ready && !in_answer) {
-                                this.send.video({ renegotiate: role }, user);
+                                this.send.peer_video({ renegotiate: role }, peer_id);
                             }
                         }
                     } else if (!is_polite) {
                         tr = pc.addTransceiver(track, { direction: "sendrecv" });
                         slots[role] = tr;
                     } else if (was_ready && !in_answer) {
-                        this.send.video({ renegotiate: role }, user);
-                    }
-
-                    if (role === "slides" && tr) {
-                        const sender = tr.sender;
-                        setTimeout(() => {
-                            void sender.getStats().then((stats) => {
-                                stats.forEach((report: Record<string, unknown>) => {
-                                    if (report.type === "outbound-rtp") {
-                                        console.log("[slides-ts] outbound-rtp:", {
-                                            framesEncoded: report.framesEncoded,
-                                            keyFramesEncoded: report.keyFramesEncoded,
-                                            bytesSent: report.bytesSent,
-                                            frameWidth: report.frameWidth,
-                                            frameHeight: report.frameHeight,
-                                        });
-                                    }
-                                });
-                            });
-                        }, 1500);
+                        this.send.peer_video({ renegotiate: role }, peer_id);
                     }
                 } else if (tr && tr.direction !== "stopped") {
                     const had_track = tr.sender.track != null;
@@ -556,7 +697,7 @@ export function create_client(connection_id: ConnUUID, app: RebuttalApp, hostnam
                     if (tr.direction !== next_dir) {
                         tr.direction = next_dir;
                         if (is_polite && was_ready && !in_answer) {
-                            this.send.video({ renegotiate: role }, user);
+                            this.send.peer_video({ renegotiate: role }, peer_id);
                         }
                     }
                 }
@@ -573,60 +714,65 @@ export function create_client(connection_id: ConnUUID, app: RebuttalApp, hostnam
             }
 
             let live_track: MediaStreamTrack | null = null;
-            if (this.get_app().has_live_stream() && local_live_stream && local_live_stream.getVideoTracks().length > 0 && this.is_watching_me(user)) {
+            if (this.get_app().has_live_stream() && local_live_stream && local_live_stream.getVideoTracks().length > 0 && this.is_watching_me(peer_id)) {
                 live_track = local_live_stream.getVideoTracks()[0];
             }
             if (was_ready || !is_polite) {
                 await sync_video_role("slides", was_ready ? live_track : null);
             }
         },
-        cleanup_stream: function (userid: UserUUID) {
-            this.pending_calls.delete(userid);
-            const pc = this.peer_connection.get(userid);
+        cleanup_stream: function (peer_id: PeerUUID) {
+            this.pending_calls.delete(peer_id);
+            const pc = this.peer_connection.get(peer_id);
             if (pc) {
                 pc.close();
-                this.peer_connection.delete(userid);
+                this.peer_connection.delete(peer_id);
             }
-            this.webcam_streams.delete(userid);
-            this.live_streams.delete(userid);
-            const video_pair = document.getElementById(connection_id + "-video-pair-" + userid);
+            this.local_video_transceivers.delete(peer_id);
+            this.remote_video_roles.delete(peer_id);
+            this.remote_device_state.delete(peer_id);
+            this.pending_candidates.delete(peer_id);
+            this.webcam_streams.delete(peer_id);
+            this.live_streams.delete(peer_id);
+            this.i_am_watching = this.i_am_watching.filter((item) => item !== peer_id);
+            this.watching_me = this.watching_me.filter((item) => item !== peer_id);
+            const video_pair = document.getElementById(connection_id + "-video-pair-" + peer_id);
             if (video_pair) {
                 video_pair.outerHTML = '';
             }
         },
-        am_i_watching(userid: UserUUID): boolean {
-            return this.i_am_watching.includes(userid);
+        am_i_watching(peer_id: PeerUUID): boolean {
+            return this.i_am_watching.includes(peer_id);
         },
-        is_watching_me(userid: UserUUID): boolean {
-            return this.watching_me.includes(userid);
+        is_watching_me(peer_id: PeerUUID): boolean {
+            return this.watching_me.includes(peer_id);
         },
-        set_watching_me(userid: UserUUID, watching: boolean) {
+        set_watching_me(peer_id: PeerUUID, watching: boolean) {
             if (watching) {
-                if (!this.watching_me.includes(userid)) {
-                    this.watching_me.push(userid);
+                if (!this.watching_me.includes(peer_id)) {
+                    this.watching_me.push(peer_id);
                 }
             } else {
-                this.watching_me = this.watching_me.filter((item) => item != userid);
+                this.watching_me = this.watching_me.filter((item) => item !== peer_id);
             }
-            return this.replace_peer_media(userid);
+            return this.replace_peer_media(peer_id);
         },
-        set_watching: function (user: UserUUID, watching: boolean) {
-            if (this.i_am_watching.includes(user) === watching) {
+        set_watching: function (peer_id: PeerUUID, watching: boolean) {
+            if (this.i_am_watching.includes(peer_id) === watching) {
                 return;
             }
             if (watching) {
-                this.i_am_watching.push(user);
+                this.i_am_watching.push(peer_id);
             } else {
-                // We no longer have data from this stream, if they're fullscreen close it
+                const owner = this.get_user_by_peer_id(peer_id);
                 const metadata = this.get_app().get_fullscreen_metadata();
-                if (metadata && metadata.type == FullscreenType.WEBCAM && 'userid' in metadata && metadata.userid == user) {
+                if (metadata && (metadata.type == FullscreenType.WEBCAM || metadata.type == FullscreenType.LIVESTREAM) && owner && metadata.userid == owner.id) {
                     this.get_app().close_fullscreen();
                 }
-                this.i_am_watching = this.i_am_watching.filter(item => item != user);
+                this.i_am_watching = this.i_am_watching.filter((item) => item !== peer_id);
             }
             this.populate_room();
-            this.send.letmesee(user, watching);
-
+            this.send.peer_video(watching ? "stream_on" : "stream_off", peer_id);
         },
         populate_room() {
             if (!this.current_view) {
@@ -646,20 +792,19 @@ export function create_client(connection_id: ConnUUID, app: RebuttalApp, hostnam
                 if (lobby) {
                     lobby.remove();
                 }
-                let userid_elements: HTMLElement[] = [];
+                let peer_elements: HTMLElement[] = [];
                 for (const child_element of this.el.voice_view.children) {
-                    if (child_element instanceof HTMLElement && typeof child_element.dataset.userid === 'string') {
-                        userid_elements.push(child_element);
+                    if (child_element instanceof HTMLElement && typeof child_element.dataset.peerid === 'string') {
+                        peer_elements.push(child_element);
                     }
                 }
-                const sorted_users = [...voiceroom.userlist].sort((a, b) => a.id.localeCompare(b.id));
-                // Update all users, remove from above list
-                for (const user of sorted_users) {
-                    this.populate_room_video(user);
-                    userid_elements = userid_elements.filter((x) => (x.dataset.userid !== user.id));
+                const sorted_peers = [...voiceroom.peers].sort((a, b) => a.localeCompare(b));
+                for (const peer_id of sorted_peers) {
+                    this.populate_room_video(peer_id);
+                    peer_elements = peer_elements.filter((x) => x.dataset.peerid !== peer_id);
                 }
-                // Any left over no longer exist, remove from view
-                for (const delete_element of userid_elements) {
+
+                for (const delete_element of peer_elements) {
                     this.el.voice_view.removeChild(delete_element);
                 }
             } else {
@@ -707,7 +852,7 @@ export function create_client(connection_id: ConnUUID, app: RebuttalApp, hostnam
                                 segment_div.append(message_div);
 
                                 if (message.type === 'webhook') {
-                                    message_user_text.textContent = (message.username || 'Webhook') + ':';
+                                    message_user_text.textContent = (message.user_name || 'Webhook') + ':';
                                     if (message.img) {
                                         message_user_image.src = message.img;
                                         delete message_user_image.dataset.src;
@@ -735,11 +880,11 @@ export function create_client(connection_id: ConnUUID, app: RebuttalApp, hostnam
                                         previous_user_uuid = null;
                                     }
                                 } else {
-                                    if (!message.userid) {
+                                    if (!message.user_id) {
                                         message_message.textContent = 'Message has no user';
                                         continue;
                                     }
-                                    const user = this.get_user_by_uuid(message.userid);
+                                    const user = this.get_user_by_uuid(message.user_id);
 
                                     const username = user ? user.name : '[deleted user]';
                                     const me = this.get_user_uuid();
@@ -781,12 +926,13 @@ export function create_client(connection_id: ConnUUID, app: RebuttalApp, hostnam
                                     }
 
                                     if (this.get_app().get_settings().get_hide_duplicate_name()) {
-                                        const hide_sender = previous_user_uuid === message.userid;
+                                        const hide_sender = previous_user_uuid === message.user_id;
                                         message_user_text.style.opacity = hide_sender ? "0.0" : "";
                                         message_user_image.style.opacity = hide_sender ? "0.0" : "";
-                                        previous_user_uuid = message.userid;
+                                        previous_user_uuid = message.user_id;
                                     }
                                 }
+
 
                             }
                         }
@@ -917,9 +1063,13 @@ export function create_client(connection_id: ConnUUID, app: RebuttalApp, hostnam
             const more = lobby.querySelector<HTMLElement>('.voice-lobby-more');
 
             const max_preview_users = 8;
-            const sorted = [...room.userlist].sort((a, b) => a.id.localeCompare(b.id));
-            const visible = sorted.slice(0, max_preview_users);
-            const overflow = sorted.length - visible.length;
+            const lobby_users = room.peers
+                .map((peer_id) => this.get_user_by_peer_id(peer_id))
+                .filter((u): u is v1_shared_user => u !== null)
+                .sort((a, b) => a.id.localeCompare(b.id));
+            const visible = lobby_users.slice(0, max_preview_users);
+
+            const overflow = lobby_users.length - visible.length;
 
             if (list && empty && more) {
                 if (visible.length === 0) {
@@ -927,8 +1077,7 @@ export function create_client(connection_id: ConnUUID, app: RebuttalApp, hostnam
                     more.style.display = 'none';
                 } else {
                     empty.style.display = 'none';
-                    for (const room_user of visible) {
-                        const full_user = this.get_user_by_uuid(room_user.id) ?? room_user;
+                    for (const full_user of visible) {
                         const row = this.reconstitute(client_template_lobby_user, {
                             client: this.connection_id,
                             userid: full_user.id,
@@ -1014,31 +1163,33 @@ export function create_client(connection_id: ConnUUID, app: RebuttalApp, hostnam
                 }
             }
         },
-        get_live_stream(userid: UserUUID): MediaStream | null {
-            if (userid == this.get_user_uuid()) {
+        get_live_stream(peer_id: PeerUUID): MediaStream | null {
+            if (this.peer_is_me(peer_id)) {
                 return this.get_app().get_local_live_stream();
             }
-            const stream = this.live_streams.get(userid);
+            const stream = this.live_streams.get(peer_id);
             return stream ? stream : null;
         },
-        get_webcam_stream(userid: UserUUID): MediaStream | null {
-            if (userid == this.get_user_uuid()) {
+        get_webcam_stream(peer_id: PeerUUID): MediaStream | null {
+            if (this.peer_is_me(peer_id)) {
                 return this.get_app().get_local_webcam_stream();
             }
-            const stream = this.webcam_streams.get(userid);
+            const stream = this.webcam_streams.get(peer_id);
             return stream ? stream : null;
         },
-        populate_room_video(room_user: v1_shared_user) {
-            const user = this.get_user_by_uuid(room_user.id) ?? room_user;
-            const avatar_url = user.avatar
+        populate_room_video(peer_id: PeerUUID) {
+            const user = this.get_user_by_peer_id(peer_id);
+            const display_name = user ? user.name : peer_id.slice(0, 8);
+            const avatar_url = user?.avatar
                 ? user.avatar
                 : 'img/' + this.get_app().get_settings().get_theme() + '/avatar.svg';
 
             const user_video = this.get_or_reconstitute(
-                this.connection_id + "-video-pair-" + user.id,
+                this.connection_id + "-video-pair-" + peer_id,
                 client_template_video,
-                { userid: user.id, avatar: avatar_url, uservolume: "1.0" }
+                { peerid: peer_id, userid: peer_id, avatar: avatar_url, uservolume: "1.0" }
             );
+            user_video.dataset.peerid = peer_id;
             this.el.voice_view.appendChild(user_video);
 
             const webcam_video = <HTMLVideoElement>user_video.getElementsByClassName('videovideo')[0];
@@ -1055,25 +1206,30 @@ export function create_client(connection_id: ConnUUID, app: RebuttalApp, hostnam
             const live_title = <HTMLSpanElement>livestream_message.getElementsByClassName("videoname")[0];
             const live_label = <HTMLDivElement>user_video.getElementsByClassName("videonamelabel")[1];
 
-            const is_me = user.id === this.get_user_uuid();
-            const is_live = is_me ? this.get_app().has_live_stream() : user.livestate;
+            const is_me = this.peer_is_me(peer_id);
+            const dev_state = this.remote_device_state.get(peer_id);
+            const local_live_track = this.get_app().get_local_live_stream()?.getVideoTracks()[0];
+            const live_label_text = is_me
+                ? (this.get_app().has_live_stream() ? (local_live_track?.label || "Screen Share") : null)
+                : (dev_state?.livestream ?? null);
+            const is_live = live_label_text !== null;
 
             webcam_avatar.src = avatar_url;
-            webcam_name.textContent = user.name;
-            webcam_label.textContent = user.name;
+            webcam_name.textContent = display_name;
+            webcam_label.textContent = display_name;
 
             if (is_live) {
-                const stream_title = user.livelabel
-                    ? `${user.name} — ${user.livelabel}`
-                    : `${user.name} — Screen Share`;
+                const stream_title = live_label_text
+                    ? `${display_name} — ${live_label_text}`
+                    : `${display_name} — Screen Share`;
 
                 live_avatar.src = avatar_url;
                 live_title.textContent = stream_title;
                 live_label.textContent = stream_title;
                 livestream_container.style.display = '';
 
-                if (is_me || this.am_i_watching(user.id)) {
-                    const live_stream_media = this.get_live_stream(user.id);
+                if (is_me || this.am_i_watching(peer_id)) {
+                    const live_stream_media = this.get_live_stream(peer_id);
                     if (is_me) {
                         livestream_video.muted = true;
                     }
@@ -1083,17 +1239,20 @@ export function create_client(connection_id: ConnUUID, app: RebuttalApp, hostnam
                     if (live_stream_media) {
                         void livestream_video.play().catch(() => { });
                     }
-                    bind_livestream_context_menu(this, livestream_container, user, true, livestream_video);
+                    if (user) {
+                        bind_livestream_context_menu(this, livestream_container, user, true, livestream_video);
+                    }
                     livestream_container.onclick = null;
                     livestream_message.style.display = 'none';
                     livestream_video.style.display = '';
                     live_label.style.display = '';
                 } else {
-                    bind_livestream_context_menu(this, livestream_container, user, false);
-
+                    if (user) {
+                        bind_livestream_context_menu(this, livestream_container, user, false);
+                    }
 
                     livestream_container.onclick = () => {
-                        this.set_watching(user.id, true);
+                        this.set_watching(peer_id, true);
                     };
 
                     livestream_message.style.display = '';
@@ -1112,14 +1271,14 @@ export function create_client(connection_id: ConnUUID, app: RebuttalApp, hostnam
 
             const show_webcam = is_me
                 ? this.get_app().has_webcam()
-                : (this.remote_device_state.get(user.id)?.video ?? false);
+                : (dev_state?.webcam ?? false);
 
-            const stream = this.get_webcam_stream(user.id);
+            const stream = this.get_webcam_stream(peer_id);
 
             if (is_me) {
-                const canvas = <HTMLCanvasElement>document.getElementById(this.connection_id + "-blur-" + user.id);
+                const canvas = <HTMLCanvasElement>document.getElementById(this.connection_id + "-blur-" + peer_id);
                 if (canvas == null) {
-                    throw new Error("No canvas for user");
+                    throw new Error("No canvas for peer");
                 }
 
                 webcam_video.muted = true;
@@ -1170,10 +1329,12 @@ export function create_client(connection_id: ConnUUID, app: RebuttalApp, hostnam
                     webcam_label.style.display = 'none';
                 }
             } else {
-                if (!stream) {
-                    this.start_call(user.id);
+                if (!this.get_peer_connection(peer_id)) {
+                    this.start_call(peer_id);
                 }
-                this.update_connection_overlay(user.id, this.get_peer_connection(user.id));
+                this.update_connection_overlay(peer_id, this.get_peer_connection(peer_id));
+
+                webcam_video.muted = Boolean(user?.suppress);
 
                 if (webcam_video.srcObject !== stream) {
                     webcam_video.srcObject = stream;
@@ -1193,8 +1354,8 @@ export function create_client(connection_id: ConnUUID, app: RebuttalApp, hostnam
                 }
             }
         },
-        update_connection_overlay(userid: UserUUID, pc?: RTCPeerConnection) {
-            const vc = document.getElementById(this.connection_id + "-noconn-" + userid);
+        update_connection_overlay(peer_id: PeerUUID, pc?: RTCPeerConnection) {
+            const vc = document.getElementById(this.connection_id + "-noconn-" + peer_id);
             if (!vc) return;
             const connected = pc != null && (
                 pc.connectionState === "connected"
@@ -1203,25 +1364,55 @@ export function create_client(connection_id: ConnUUID, app: RebuttalApp, hostnam
             );
             vc.style.display = connected ? "none" : "block";
         },
-
-        start_call(userid: UserUUID) {
-            if (this.user_uuid == null || this.peer_connection.has(userid)) {
+        start_call(peer_id: PeerUUID) {
+            if (this.peer_id == null || this.peer_connection.has(peer_id)) {
                 return;
             }
-            if (this.user_uuid > userid) {
-                this.create_peer_connection(userid);
+            if (this.peer_id > peer_id) {
+                this.create_peer_connection(peer_id);
             }
+        },
+        get_peer_connection(peer_id: PeerUUID): RTCPeerConnection | undefined {
+            return this.peer_connection.get(peer_id);
+        },
+        get_peer_id: function (): PeerUUID | null {
+            return this.peer_id;
+        },
+        set_peer_id(peer_id: PeerUUID | null): void {
+            this.peer_id = peer_id;
+        },
+        get_user_by_uuid: function (uuid: string | null): v1_shared_user | null {
+            if (uuid == null) {
+                return null;
+            }
+            for (const user of this.user_list) {
+                if (user.id == uuid) {
+                    return user;
+                }
+            }
+            return null;
+        },
+        get_user_by_peer_id: function (peer_id: PeerUUID): v1_shared_user | null {
+            for (const user of this.user_list) {
+                if (user.peers && user.peers.includes(peer_id)) {
+                    return user;
+                }
+            }
+            return null;
+        },
+        peer_is_me(peer_id: PeerUUID | null): boolean {
+            if (peer_id == null) {
+                return false;
+            }
+            return peer_id === this.peer_id;
         },
 
-        get_peer_connection(userid: UserUUID): RTCPeerConnection | undefined {
-            return this.peer_connection.get(userid);
-        },
-        create_peer_connection(userid: UserUUID): void {
-            if (!this.user_uuid) {
-                throw new Error("Cannot create peers without knowing our User ID");
+        create_peer_connection(peer_id: PeerUUID): void {
+            if (!this.peer_id) {
+                throw new Error("Cannot create peers without knowing our Peer ID");
             }
-            const peer = this.peer_connection.get(userid);
-            if (this.user_is_me(userid)) {
+            const peer = this.peer_connection.get(peer_id);
+            if (this.peer_is_me(peer_id)) {
                 throw new Error("That's us.");
             }
             if (peer != undefined) {
@@ -1230,29 +1421,26 @@ export function create_client(connection_id: ConnUUID, app: RebuttalApp, hostnam
             const pc = new RTCPeerConnection({
                 bundlePolicy: 'max-bundle',
                 iceServers: [
-                    {
-                        urls: ["stun:stun2.l.google.com:19302", "stun:stun3.l.google.com:19302"]
-                    }
                 ]
             });
-            this.local_video_transceivers.set(userid, {});
+            this.local_video_transceivers.set(peer_id, {});
 
             pc.onicecandidate = (event) => {
                 console.log("onicecandidate");
                 if (event.candidate && event.candidate.candidate) {
-                    this.send.video(event.candidate.toJSON(), userid);
+                    this.send.peer_video(event.candidate.toJSON(), peer_id);
                 }
             };
             pc.ontrack = (event) => {
                 console.log("ontrack");
-                const ele = <HTMLVideoElement>document.getElementById(connection_id + '-video-' + userid);
-                const ele2 = <HTMLVideoElement>document.getElementById(connection_id + '-live-' + userid);
+                const ele = <HTMLVideoElement>document.getElementById(connection_id + '-video-' + peer_id);
+                const ele2 = <HTMLVideoElement>document.getElementById(connection_id + '-live-' + peer_id);
 
                 if (event.track.kind === 'audio') {
-                    let webcam_stream = this.webcam_streams.get(userid);
+                    let webcam_stream = this.webcam_streams.get(peer_id);
                     if (!webcam_stream) {
                         webcam_stream = new MediaStream();
-                        this.webcam_streams.set(userid, webcam_stream);
+                        this.webcam_streams.set(peer_id, webcam_stream);
                     }
                     if (!webcam_stream.getAudioTracks().includes(event.track)) {
                         webcam_stream.addTrack(event.track);
@@ -1265,19 +1453,19 @@ export function create_client(connection_id: ConnUUID, app: RebuttalApp, hostnam
 
                 if (event.track.kind === 'video') {
                     const mid = event.transceiver?.mid ?? "";
-                    const role = this.remote_video_roles.get(userid)?.get(mid) ?? "main";
+                    const role = this.remote_video_roles.get(peer_id)?.get(mid) ?? "main";
 
                     if (role === "slides") {
                         const live_stream = new MediaStream([event.track]);
-                        this.live_streams.set(userid, live_stream);
+                        this.live_streams.set(peer_id, live_stream);
                         if (ele2) {
                             ele2.srcObject = live_stream;
                         }
                     } else {
-                        let webcam_stream = this.webcam_streams.get(userid);
+                        let webcam_stream = this.webcam_streams.get(peer_id);
                         if (!webcam_stream) {
                             webcam_stream = new MediaStream();
-                            this.webcam_streams.set(userid, webcam_stream);
+                            this.webcam_streams.set(peer_id, webcam_stream);
                         }
                         for (const old of webcam_stream.getVideoTracks()) {
                             webcam_stream.removeTrack(old);
@@ -1293,23 +1481,22 @@ export function create_client(connection_id: ConnUUID, app: RebuttalApp, hostnam
 
             pc.oniceconnectionstatechange = () => {
                 console.log("oniceconnectionstatechange");
-                const current = this.peer_connection.get(userid);
+                const current = this.peer_connection.get(peer_id);
                 if (!current) return;
                 if (current.iceConnectionState === 'failed') {
-                    this.restart_stream(userid);
+                    this.restart_stream(peer_id);
                 } else if (current.iceConnectionState === 'connected' || current.iceConnectionState === 'completed') {
-                    void this.replace_peer_media(userid);
+                    void this.replace_peer_media(peer_id);
                 }
-                this.update_connection_overlay(userid, current);
-
+                this.update_connection_overlay(peer_id, current);
             };
 
             pc.onconnectionstatechange = () => {
                 console.log("onconnectionstatechange");
                 if (pc.connectionState === 'failed') {
-                    this.restart_stream(userid);
+                    this.restart_stream(peer_id);
                 }
-                this.update_connection_overlay(userid, pc);
+                this.update_connection_overlay(peer_id, pc);
             };
 
             pc.onnegotiationneeded = () => {
@@ -1317,7 +1504,7 @@ export function create_client(connection_id: ConnUUID, app: RebuttalApp, hostnam
                     return;
                 }
                 console.log("onnegotiationneeded ");
-                if (this.user_uuid && this.user_uuid < userid) {
+                if (this.peer_id && this.peer_id < peer_id) {
                     return;
                 }
                 pc.createOffer()
@@ -1326,24 +1513,26 @@ export function create_client(connection_id: ConnUUID, app: RebuttalApp, hostnam
                         if (!pc.localDescription?.sdp) return;
                         const tagged_sdp = stamp_video_content_by_mid(
                             pc.localDescription.sdp,
-                            this.get_local_video_roles_by_mid(userid, pc)
+                            this.get_local_video_roles_by_mid(peer_id, pc)
                         );
-                        this.send.video({ type: "offer", sdp: tagged_sdp }, userid);
+                        this.send.peer_video({ type: "offer", sdp: tagged_sdp }, peer_id);
                     })
                     .catch((e) => console.log("Failed to offer call " + e));
             };
 
-            this.peer_connection.set(userid, pc);
+            this.peer_connection.set(peer_id, pc);
 
-            if (this.user_uuid > userid) {
+            if (this.peer_id > peer_id) {
                 pc.addTransceiver("audio", { direction: "sendrecv" });
-                void this.replace_peer_media(userid);
+                const main_tr = pc.addTransceiver("video", { direction: "sendrecv" });
+                this.local_video_transceivers.set(peer_id, { main: main_tr });
+                void this.replace_peer_media(peer_id);
             }
         },
-        get_local_video_roles_by_mid(userid: UserUUID, pc: RTCPeerConnection): Map<string, MediaContentRole> {
+        get_local_video_roles_by_mid(peer_id: PeerUUID, pc: RTCPeerConnection): Map<string, MediaContentRole> {
             const roles = new Map<string, MediaContentRole>();
-            const slots = this.local_video_transceivers.get(userid);
-            const remote_roles = this.remote_video_roles.get(userid);
+            const slots = this.local_video_transceivers.get(peer_id);
+            const remote_roles = this.remote_video_roles.get(peer_id);
 
             for (const tr of pc.getTransceivers()) {
                 const mid = tr.mid;
@@ -1358,24 +1547,14 @@ export function create_client(connection_id: ConnUUID, app: RebuttalApp, hostnam
             }
             return roles;
         },
-        async ensure_impolite_video_transceiver(userid: UserUUID, role: MediaContentRole, remote_requested: boolean) {
-            const pc = this.peer_connection.get(userid);
-            if (!pc || !this.user_uuid || this.user_uuid < userid) return;
+        async ensure_impolite_video_transceiver(peer_id: PeerUUID, role: MediaContentRole, remote_requested: boolean) {
+            const pc = this.peer_connection.get(peer_id);
+            if (!pc || !this.peer_id || this.peer_id < peer_id) return;
 
-            const slots = this.local_video_transceivers.get(userid) ?? {};
-            this.local_video_transceivers.set(userid, slots);
+            const slots = this.local_video_transceivers.get(peer_id) ?? {};
+            this.local_video_transceivers.set(peer_id, slots);
 
             let tr = slots[role];
-            if (role === "slides") {
-                console.log("[slides-ts] ensure_impolite_video_transceiver:", {
-                    user: userid.slice(0, 8),
-                    remote_requested,
-                    hasExistingTr: Boolean(tr),
-                    trState: tr ? { mid: tr.mid, direction: tr.direction, currentDirection: tr.currentDirection, senderTrack: tr.sender.track?.id ?? null } : null,
-                    has_live_stream: this.get_app().has_live_stream(),
-                    watchingMe: this.is_watching_me(userid),
-                });
-            }
 
             if (tr && tr.direction !== "stopped") {
                 const remote_active = remote_requested
@@ -1392,9 +1571,9 @@ export function create_client(connection_id: ConnUUID, app: RebuttalApp, hostnam
                             if (!pc.localDescription?.sdp) return;
                             const tagged_sdp = stamp_video_content_by_mid(
                                 pc.localDescription.sdp,
-                                this.get_local_video_roles_by_mid(userid, pc)
+                                this.get_local_video_roles_by_mid(peer_id, pc)
                             );
-                            this.send.video({ type: "offer", sdp: tagged_sdp }, userid);
+                            this.send.peer_video({ type: "offer", sdp: tagged_sdp }, peer_id);
                         })
                         .catch((e) => console.log("Renegotiation offer failed: " + e));
                 }
@@ -1405,7 +1584,7 @@ export function create_client(connection_id: ConnUUID, app: RebuttalApp, hostnam
             const initial_track = (role === "slides"
                 && this.get_app().has_live_stream()
                 && live_stream
-                && this.is_watching_me(userid))
+                && this.is_watching_me(peer_id))
                 ? (live_stream.getVideoTracks()[0] ?? null)
                 : null;
 
@@ -1414,46 +1593,49 @@ export function create_client(connection_id: ConnUUID, app: RebuttalApp, hostnam
                 : pc.addTransceiver("video", { direction: "sendrecv" });
             slots[role] = tr;
 
-            if (role === "slides") {
-                console.log("[slides-ts] created slides transceiver:", {
-                    user: userid.slice(0, 8),
-                    mid: tr.mid,
-                    direction: tr.direction,
-                    senderTrack: tr.sender.track ? { id: tr.sender.track.id, enabled: tr.sender.track.enabled, readyState: tr.sender.track.readyState } : null,
-                });
-            }
-
-            return this.replace_peer_media(userid);
+            return this.replace_peer_media(peer_id);
         },
-        restart_stream(userid: UserUUID) {
-            this.cleanup_stream(userid);// Have you tried turning it off and on again
-            if (this.user_uuid && this.user_uuid > userid) {
-                this.create_peer_connection(userid);
+        restart_stream(peer_id: PeerUUID) {
+            this.cleanup_stream(peer_id); // Have you tried turning it off and on again
+            if (this.peer_id && this.peer_id > peer_id) {
+                this.create_peer_connection(peer_id);
             }
         },
         update_device_state() {
-            if (this.get_current_voice_room != null) {
-                this.send.chatdev(this.get_app().has_mic(), this.get_app().has_webcam());
+            if (this.get_current_voice_room() != null) {
+                const live_track = this.get_app().get_local_live_stream()?.getVideoTracks()[0];
+                const livestream = this.get_app().has_live_stream()
+                    ? (live_track?.label || "Screen Share")
+                    : null;
+                this.send.peer_device_state({
+                    webcam: this.get_app().has_webcam(),
+                    audio: this.get_app().has_mic(),
+                    livestream,
+                });
                 void this.replace_all_peer_media();
             }
         },
-        update_remote_device_state(userid: UserUUID, has_video: boolean, has_audio: boolean) {
-            this.remote_device_state.set(userid, { audio: has_audio, video: has_video });
+        update_remote_device_state(peer_id: PeerUUID, state: { webcam: boolean; audio: boolean; livestream: string | null; talking: boolean }) {
+            this.remote_device_state.set(peer_id, state);
 
-            const no_video_img = <HTMLImageElement>document.getElementById(this.connection_id + "-novideo-" + userid);
+            const video_pair = document.getElementById(this.connection_id + "-video-pair-" + peer_id);
+            if (video_pair) {
+                video_pair.classList.toggle("talking", state.talking);
+            }
+            const no_video_img = <HTMLImageElement>document.getElementById(this.connection_id + "-novideo-" + peer_id);
             if (no_video_img) {
-                no_video_img.style.display = has_video ? "none" : "flex";
+                no_video_img.style.display = state.webcam ? "none" : "flex";
             }
-            const no_audio_img = <HTMLImageElement>document.getElementById(this.connection_id + "-noaudio-" + userid);
+            const no_audio_img = <HTMLImageElement>document.getElementById(this.connection_id + "-noaudio-" + peer_id);
             if (no_audio_img) {
-                no_audio_img.style.display = has_audio ? "none" : "flex";
+                no_audio_img.style.display = state.audio ? "none" : "flex";
             }
 
-            const user = this.get_user_by_uuid(userid);
-            if (user && this.get_current_voice_room()) {
-                this.populate_room_video(user);
+            if (this.get_current_voice_room()) {
+                this.populate_room_video(peer_id);
             }
         },
+
         async perform_body_pix(net, canvas, video) {
             while (canvas && video && document.body.contains(canvas) && document.contains(video) && this.get_app().get_local_webcam_stream != null) {
                 const segm = await net.segmentPerson(video);
@@ -1495,12 +1677,12 @@ export function create_client(connection_id: ConnUUID, app: RebuttalApp, hostnam
             this.current_voice = room;
         },
         popup_change_message(message) {
-            if (message.idx !== null && message.roomid) {
+            if (message.idx !== null && message.room_id) {
                 const msg_idx = message.idx;
                 this.window_mgr?.open_edit_message(message.text, (new_text) => {
                     this.send.update_message({
                         text: new_text,
-                        roomid: message.roomid,
+                        room_id: message.room_id,
                         idx: msg_idx,
                     });
                 });
@@ -1690,7 +1872,15 @@ export function create_client(connection_id: ConnUUID, app: RebuttalApp, hostnam
                     this.password = this.el.login_password.value = this.el.signup_pass1.value;
                     const friendly_name = this.el.signup_friendly_name.value;
                     if (friendly_name.length > 3 && friendly_name.match(/^[a-zA-Z0-9-_ ]+$/)) {
-                        this.send.signup(this.invite, friendly_name, this.username, this.password);
+                        this.pending_auth_action = 'signup';
+                        this.send.signup(
+                            this.invite,
+                            friendly_name,
+                            this.username,
+                            this.password,
+                            this.session_conn_uuid,
+                            this.device_descriptor,
+                        );
                     } else {
                         this.el.signup_reply.textContent = "Friendly name must be at least 3 characters long and /a-zA-Z0-9-_ /";
                     }
@@ -1701,11 +1891,23 @@ export function create_client(connection_id: ConnUUID, app: RebuttalApp, hostnam
             /* Login */
             this.el.login_form.onsubmit = (event) => {
                 event.preventDefault();
+                const code_input = document.getElementById(this.connection_id + "-login-2fa-code") as HTMLInputElement | null;
+                if (code_input && code_input.style.display !== 'none' && code_input.value.trim().length > 0) {
+                    this.send.login_two_factor(code_input.value.trim());
+                    return;
+                }
                 this.username = this.el.login_name.value;
                 this.password = this.el.login_password.value;
-                console.log("Logging in : " + this.username);
-                this.send.login(this.username, this.password, 'v1');
+                this.pending_auth_action = 'login';
+                this.send.login(
+                    this.username,
+                    this.password,
+                    'v1',
+                    this.session_conn_uuid,
+                    this.device_descriptor,
+                );
             };
+
             // Callback to send message
             this.el.text_input.oninput = (event: Event) => {
                 console.log(event);

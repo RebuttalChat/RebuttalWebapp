@@ -244,7 +244,7 @@ export function create_window_manager(
         };
 
         const emit_input = (inputid: string, value: string): void => {
-            client.send.window_input(entry.window.windowid, inputid, value, collect_all());
+            client.send.window_input(entry.window.window_id, inputid, value, collect_all());
         };
 
         body_host.appendChild(render_node(entry.window.body, getters, emit_input));
@@ -603,7 +603,7 @@ export function create_window_manager(
         btn.className = 'window-btn window-btn-' + (spec.style ?? 'default');
         btn.onclick = () => {
             emit_input(spec.id, 'clicked');
-            if (spec.closeWindow && active_window_id) {
+            if (spec.close_window && active_window_id) {
                 close(active_window_id);
             }
         };
@@ -746,7 +746,7 @@ export function create_window_manager(
                 inp.style.flex = '1';
                 const val_lbl = document.createElement('span');
                 val_lbl.textContent = String(node.value);
-                if (node.showValue === false) val_lbl.style.display = 'none';
+                if (node.show_value === false) val_lbl.style.display = 'none';
                 getters.set(node.id, () => inp.value);
                 inp.oninput = () => {
                     val_lbl.textContent = inp.value;
@@ -802,14 +802,14 @@ export function create_window_manager(
                 if (node.type === 'select') {
                     opts.push(...node.options);
                 } else if (node.type === 'userselect') {
-                    if (node.allowNone) opts.push({ label: 'None', value: '' });
+                    if (node.allow_none) opts.push({ label: 'None', value: '' });
                     const sorted = [...client.get_user_list()].sort((a, b) =>
                         a.name.localeCompare(b.name),
                     );
                     for (const u of sorted) opts.push({ label: u.name, value: u.id });
                 } else {
-                    if (node.allowNone) opts.push({ label: 'None', value: '' });
-                    const filter = node.roomType ?? 'any';
+                    if (node.allow_none) opts.push({ label: 'None', value: '' });
+                    const filter = node.room_type ?? 'any';
                     for (const r of client.get_room_list()) {
                         if (filter === 'any' || r.type === filter) {
                             opts.push({ label: r.name, value: r.id });
@@ -834,7 +834,7 @@ export function create_window_manager(
                         id: node.id,
                         label: node.label,
                         style: node.style,
-                        closeWindow: node.closeWindow,
+                        close_window: node.close_window,
                     },
                     emit_input,
                 );
@@ -842,7 +842,7 @@ export function create_window_manager(
         }
     }
     function present(window: v1_shared_custom_window): void {
-        const wid = window.windowid;
+        const wid = window.window_id;
         const currently_open =
             backdrop_el !== null &&
             backdrop_el.style.display !== 'none' &&

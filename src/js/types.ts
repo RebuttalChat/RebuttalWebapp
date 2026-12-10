@@ -1,6 +1,10 @@
 import { BodyPix } from '@tensorflow-models/body-pix';
 import { parser } from './parser';
 import {
+    type ConnUUID,
+    type v0_shared_device,
+} from 'rebuttal-protocol/iface/v0/shared.iface';
+import {
     type RoomUUID,
     type UserUUID,
     type v1_shared_room,
@@ -11,19 +15,30 @@ import {
     type v1_shared_message_update,
     type v1_shared_context_menu_collection,
     type v1_shared_groups_list,
-    type v1_shared_group_change
+    type v1_shared_group_change,
+    type v1_shared_device_metadata,
+    type v1_shared_upload,
+    type v1_shared_server_config,
+    PeerUUID,
 } from 'rebuttal-protocol/iface/v1/shared.iface';
 import { any_cts_packet } from 'rebuttal-protocol/iface/all.iface';
 import { type WindowManager } from './windows';
 
 export type MediaContentRole = "main" | "slides";
 
-export type ConnUUID = string;
+export interface RemoteDeviceState {
+    webcam: boolean;
+    audio: boolean;
+    livestream: string | null;
+    talking: boolean;
+}
 
 export type VideoPayload =
     | RTCIceCandidateInit
     | RTCSessionDescriptionInit
-    | { renegotiate: MediaContentRole };
+    | { renegotiate: MediaContentRole }
+    | "stream_on"
+    | "stream_off";
 
 export enum ServerState {
     NO_CONNECTION,
@@ -47,7 +62,7 @@ export type WatchList = Map<UserUUID, boolean>;
 
 export interface ContextMenu {
     label: string, // TODO i18n
-    permissionRequired: string,
+    permission_required: string,
     option: string,
 }
 
@@ -110,7 +125,10 @@ export interface ClientCredentials {
     username?: string,
     password?: string,
     autoconnect: boolean,
+    conn_uuid?: ConnUUID,
+    device?: v0_shared_device,
 }
+
 
 // The app is the instance of a whole application. This is One window, with any number of Clients in tabs
 export interface RebuttalApp {
@@ -270,8 +288,12 @@ export interface RebuttalClient {
     get_state(): ServerState,
     get_app(): RebuttalApp,
     get_server_image(): string, // URL for the server img
+    set_server_image(img_url: string): void,
     get_server_name(): string,
-    get_server_url(): URL
+    set_server_name(name: string): void,
+    get_server_motd(): string,
+    set_server_motd(motd: string): void,
+    get_server_url(): URL,
     get_user_uuid(): UserUUID | null,
     set_user_uuid(userid: UserUUID | null);
     get_username(): string, // The friendly name of the user on this server
@@ -299,6 +321,19 @@ export interface RebuttalClient {
     get_window_manager(): WindowManager | null,
 
     get_connection_id(): ConnUUID,
+    get_session_conn_uuid(): ConnUUID,
+    rotate_session_conn_uuid(): ConnUUID,
+    get_device_descriptor(): v0_shared_device,
+
+    get_two_factor_enabled(): boolean,
+    set_two_factor_enabled(enabled: boolean): void,
+    on_two_factor_setup_challenge(secret: string, otpauth_uri: string): void,
+    get_devices(): v1_shared_device_metadata[],
+    set_devices(devices: v1_shared_device_metadata[]): void,
+    get_uploads(): v1_shared_upload[],
+    set_uploads(uploads: v1_shared_upload[]): void,
+    get_server_config(): v1_shared_server_config | null,
+    set_server_config(config: v1_shared_server_config): void,
 
     is_showing_popup(): boolean,
 
@@ -308,10 +343,14 @@ export interface RebuttalClient {
 
     show_app(),
     show_login(),
+    show_login_two_factor(),
     show_sign_up(),
     add_error(message: string),
 
+    get_peer_id(): PeerUUID | null,
+    set_peer_id(peer_id: PeerUUID | null): void,
     get_user_by_uuid(uuid: UserUUID | null): v1_shared_user | null,
+    get_user_by_peer_id(peer_id: PeerUUID): v1_shared_user | null,
     get_users_by_partial_name(bit: string): v1_shared_user[],
     load_more_text(),
 
@@ -323,30 +362,31 @@ export interface RebuttalClient {
 
     populate_streams_in_voice_room(): void,
     replace_all_peer_media(): Promise<void>,
-    replace_peer_media(userid: UserUUID): Promise<void>,
+    replace_peer_media(peer_id: PeerUUID, in_answer?: boolean): Promise<void>,
 
     show_custom_window(custom_window: unknown),
     close_custom_window(windowid: string): void,
 
-    get_live_stream(userid: UserUUID): MediaStream | null,
-    get_webcam_stream(userid: UserUUID): MediaStream | null,
+    get_live_stream(peer_id: PeerUUID): MediaStream | null,
+    get_webcam_stream(peer_id: PeerUUID): MediaStream | null,
 
     user_is_me(user: UserUUID | null): boolean,
+    peer_is_me(peer_id: PeerUUID | null): boolean,
     is_in_voice_room(room: RoomUUID): boolean,
 
     update_device_state(): void,
-    update_remote_device_state(userid: UserUUID, has_video: boolean, has_audio: boolean),
+    update_remote_device_state(peer_id: PeerUUID, state: RemoteDeviceState): void,
 
-    start_call(userid: UserUUID, force_offer?: boolean),
-    create_peer_connection(userid: UserUUID): void,
-    get_peer_connection(userid: UserUUID): RTCPeerConnection | undefined,
+    start_call(peer_id: PeerUUID, force_offer?: boolean),
+    create_peer_connection(peer_id: PeerUUID): void,
+    get_peer_connection(peer_id: PeerUUID): RTCPeerConnection | undefined,
 
     // Methods to change the client UI
-    cleanup_stream(user: ConnUUID),
-    set_watching(user: UserUUID, watching: boolean),
-    set_watching_me(userid: UserUUID, watching: boolean): Promise<void>,
+    cleanup_stream(peer_id: PeerUUID),
+    set_watching(peer_id: PeerUUID, watching: boolean),
+    set_watching_me(peer_id: PeerUUID, watching: boolean): Promise<void>,
     populate_room(),
-    populate_room_video(user: v1_shared_user),
+    populate_room_video(peer_id: PeerUUID),
     populate_user_list(),
     populate_room_list(),
     update_perms(),
@@ -359,12 +399,12 @@ export interface VideoReqType {
 export interface Sender {
     ws: WebSocket | null,
     packet: (json: any_cts_packet) => void,
-    login: (username: string, password: string, protocol_to: string) => void,
-    video: (payload: VideoPayload, touserid: UserUUID) => void,
-    letmesee: (touserid: UserUUID, message: boolean) => void,
-    chatdev: (audio: boolean, video: boolean) => void,
+    login: (username: string, password: string, protocol_to: string, conn_uuid: ConnUUID, device: v0_shared_device) => void,
+    login_two_factor: (code: string) => void,
+    peer_video: (payload: VideoPayload, to: PeerUUID) => void,
+    peer_device_state: (state: { webcam?: boolean, audio?: boolean, livestream?: string | null, talking?: boolean }) => void,
     update_message: (message: v1_shared_message_update) => void,
-    contextoption: (context: v1_shared_context_type, option: string, value: string) => void,
+    context_option: (context: v1_shared_context_type, option: string, value: string) => void,
     message: (roomid: RoomUUID, message: v1_shared_message_ephemeral) => void,
     message_with_upload: (roomid: RoomUUID, message: v1_shared_message_ephemeral, filename: string, b64_contents: string) => void,
     get_messages: (roomid: RoomUUID, segment?: number) => void,
@@ -372,9 +412,7 @@ export interface Sender {
     join_room: (roomid: RoomUUID) => void,
     leave_room: () => void,
     invite: (groupName: string) => void,
-    signup: (invite: string, friendly_name: string, username: string, password: string) => void,
-    talking: (talking: boolean) => void,
-    golive: (livestate: boolean, livelabel: string) => void,
+    signup: (invite: string, friendly_name: string, username: string, password: string, conn_uuid: ConnUUID, device: v0_shared_device) => void,
     remove_message: (roomid: RoomUUID, messageid: number) => void,
     window_input: (windowid: string, inputid: string, value: string, allinputs: { [key: string]: string }) => void,
     update_room: (roomid: RoomUUID, roomName: string) => void,
@@ -386,7 +424,24 @@ export interface Sender {
     create_group: (groupName: string) => void,
     update_group: (groupName: string, changes: v1_shared_group_change[]) => void,
     remove_group: (groupName: string) => void,
-
+    change_password: (old_password: string, new_password: string, code?: string) => void,
+    revoke_device: (conn_id: ConnUUID) => void,
+    begin_two_factor_setup: () => void,
+    confirm_two_factor_setup: (code: string) => void,
+    disable_two_factor: (password: string, code: string) => void,
+    upload: (file_name: string, raw_file: string) => void,
+    list_uploads: (user_id?: UserUUID) => void,
+    delete_upload: (path: string, user_id?: UserUUID) => void,
+    set_avatar: (path: string | null) => void,
+    set_server_image: (path: string | null) => void,
+    set_server_name: (name: string) => void,
+    set_server_motd: (message: string) => void,
+    set_gravatar_fallback: (gravatar_fallback: string) => void,
+    set_infinite_signup: (group_name: string | null) => void,
+    set_external_address: (external_domain: string | null, external_port: number | null) => void,
+    set_plugin_enabled: (plugin_name: string, enabled: boolean) => void,
+    set_storage: (storage: string) => void,
+    delete_account: (password: string, code?: string) => void,
 }
 
 // A Super-type with extra storage. Used similar to private members in other languages
@@ -410,31 +465,42 @@ export type RebuttalClientInternal = RebuttalClient & {
     state: ServerState,
     server_image_url: string,
     server_name: string,
+    server_motd: string,
+    session_conn_uuid: ConnUUID,
+    device_descriptor: v0_shared_device,
+    pending_auth_action: 'login' | 'signup' | null,
+    two_factor_enabled: boolean,
+    pending_two_factor_secret: string | null,
+    pending_two_factor_uri: string | null,
+    devices: v1_shared_device_metadata[],
+    uploads: v1_shared_upload[],
+    server_config: v1_shared_server_config | null,
     user_uuid: UserUUID | null,
+    peer_id: PeerUUID | null,
     user_friendly_name: string,
     user_email: string,
     user_permissions: string[],
     server_groups: v1_shared_groups_list,
-    i_am_watching: UserUUID[],
-    watching_me: UserUUID[],
-    peer_connection: Map<UserUUID, RTCPeerConnection>,
-    pending_candidates: Map<UserUUID, RTCIceCandidateInit[]>,
+    i_am_watching: PeerUUID[],
+    watching_me: PeerUUID[],
+    peer_connection: Map<PeerUUID, RTCPeerConnection>,
+    pending_candidates: Map<PeerUUID, RTCIceCandidateInit[]>,
     last_chat_y_pos: number,
     cached_file_upload: Blob | null,
     cached_tags: UserUUID[],
     autocompleteing: boolean,
     autocompletestart: number | null,
     autocompleteselection: number,
-    live_streams: Map<UserUUID, MediaStream>,
-    webcam_streams: Map<UserUUID, MediaStream>,
+    live_streams: Map<PeerUUID, MediaStream>,
+    webcam_streams: Map<PeerUUID, MediaStream>,
     skip_scroll_calc: boolean,
     pending_calls: Set<UserUUID>,
     voice_evicted_reason: string | null,
     voluntary_voice_leave: boolean,
     pending_voice_room: RoomUUID | null,
     remote_video_roles: Map<UserUUID, Map<string, MediaContentRole>>,
-    local_video_transceivers: Map<UserUUID, { main?: RTCRtpTransceiver; slides?: RTCRtpTransceiver }>,
-    remote_device_state: Map<UserUUID, { audio: boolean; video: boolean }>
+    local_video_transceivers: Map<PeerUUID, { main?: RTCRtpTransceiver; slides?: RTCRtpTransceiver }>,
+    remote_device_state: Map<PeerUUID, RemoteDeviceState>
     window_mgr: WindowManager | null,
     get_local_video_roles_by_mid(userid: UserUUID, pc: RTCPeerConnection): Map<string, MediaContentRole>,
     ensure_impolite_video_transceiver(userid: UserUUID, role: MediaContentRole, remote_requested: boolean): Promise<void>,

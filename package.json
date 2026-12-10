@@ -28,6 +28,7 @@
     "sass": "^1.89.2",
     "sass-migrator": "^2.3.2",
     "style-loader": "^4.0.0",
+    "ts-interface-builder": "^0.3.3",
     "ts-jest": "^29.3.4",
     "ts-loader": "^9.5.7",
     "ts-node": "^10.9.2",
@@ -39,10 +40,11 @@
     "webpack-cli": "^6.0.1"
   },
   "scripts": {
-    "build": "sass src:dist && yarn run webpack && yarn run build-theme-list",
+    "build-protocol-iface": "ts-interface-builder protocol/iface/*.iface.ts protocol/iface/v0/*.iface.ts protocol/iface/v1/*.iface.ts",
+    "build": "yarn run build-protocol-iface && sass src:dist && yarn run webpack && yarn run build-theme-list",
     "build-zip": "yarn run build && cd dist/ && tar -czf ../webapp.tar.gz * && cd -",
     "build-theme-list": "./rebuild-theme-list.sh",
-    "test": " jest",
+    "test": "yarn run build-protocol-iface &&  jest",
     "prepare": "ts-patch install"
   },
   "dependencies": {

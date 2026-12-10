@@ -14,31 +14,36 @@ import {
 
 function collect_plugin_items(
     client: RebuttalClientInternal,
-    type: v1_shared_context_type,
+    type: v1_shared_context_type | "live_stream",
     id: string,
 ): ContextMenuItem[] {
     const list: ContextMenuItem[] = [];
+    if (type === "live_stream") {
+        return list;
+    }
     const sources: { ctx: v1_shared_context_type; items: ContextMenu[] }[] = [];
 
-    if (type === 'textroom' || type === 'voiceroom') {
+    if (type === 'text_room' || type === 'voice_room') {
         sources.push({ ctx: 'room', items: client.context_menus.get('room') ?? [] });
     }
-    sources.push({ ctx: type, items: client.context_menus.get(type) ?? [] });
+    const map_key = type === 'text_room' ? 'textroom' : (type === 'voice_room' ? 'voiceroom' : type);
+    sources.push({ ctx: type, items: client.context_menus.get(map_key) ?? [] });
 
     for (const source of sources) {
         for (const option of source.items) {
-            if (option.permissionRequired !== '' && !client.has_perm(option.permissionRequired)) {
+            if (option.permission_required !== '' && !client.has_perm(option.permission_required)) {
                 continue;
             }
             list.push({
                 text: option.label,
                 class: '',
                 callback: () => {
-                    client.send.contextoption(source.ctx, option.option, id);
+                    client.send.context_option(source.ctx, option.option, id);
                 },
             });
         }
     }
+
     return list;
 }
 
@@ -60,7 +65,7 @@ export function bind_livestream_context_menu(
 ): void {
     target.oncontextmenu = (e: MouseEvent) => {
         e.preventDefault();
-        const list = collect_plugin_items(client, 'livestream', user.id);
+        const list = collect_plugin_items(client, 'live_stream', user.id);
 
         if (watching) {
             if (!client.user_is_me(user.id)) {
@@ -196,7 +201,7 @@ export function bind_textroom_context_menu(
 ): void {
     target.oncontextmenu = (e: MouseEvent) => {
         e.preventDefault();
-        const list = collect_plugin_items(client, 'textroom', room.id);
+        const list = collect_plugin_items(client, 'text_room', room.id);
         append_room_admin_items(client, room, list);
         show_if_non_empty(client, list, e);
     };
@@ -209,7 +214,7 @@ export function bind_voiceroom_context_menu(
 ): void {
     target.oncontextmenu = (e: MouseEvent) => {
         e.preventDefault();
-        const list = collect_plugin_items(client, 'voiceroom', room.id);
+        const list = collect_plugin_items(client, 'voice_room', room.id);
 
         if (room.id === client.current_voice) {
             list.push({
@@ -247,10 +252,10 @@ export function bind_message_context_menu(
             return;
         }
         const msg_idx = message.idx;
-        const value_id = `${message.roomid}:${msg_idx}`;
+        const value_id = `${message.room_id}:${msg_idx}`;
         const list = collect_plugin_items(client, 'message', value_id);
 
-        if (message.userid === client.get_user_uuid() || client.has_perm('changeMessage')) {
+        if (message.user_id === client.get_user_uuid() || client.has_perm('changeMessage')) {
             list.push({
                 text: 'Edit Message',
                 callback: () => {
@@ -259,11 +264,11 @@ export function bind_message_context_menu(
                 class: 'contexteditmessage',
             });
         }
-        if (message.userid === client.get_user_uuid() || client.has_perm('removeMessage')) {
+        if (message.user_id === client.get_user_uuid() || client.has_perm('removeMessage')) {
             list.push({
                 text: 'Delete Message',
                 callback: () => {
-                    client.send.remove_message(message.roomid, msg_idx);
+                    client.send.remove_message(message.room_id, msg_idx);
                 },
                 class: 'contextremovemessage',
             });

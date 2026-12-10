@@ -1,0 +1,58 @@
+<div id="{{client}}-server-config-panel" class="server-settings-panel window-vstack">
+    <h3>Server Configuration</h3>
+
+    <p class="server-config-restart-warn" style="display: none;">
+        Server restart required for storage/plugin changes to take effect.
+    </p>
+
+    <div class="window-section">
+        <div class="window-section-title">Identity &amp; MOTD</div>
+        <div class="window-section-body window-vstack">
+            <div class="window-hstack">
+                <input type="text" class="server-cfg-name-input" placeholder="Server name">
+                <button type="button" class="window-btn window-btn-suggested server-cfg-name-btn">Save Name</button>
+            </div>
+            <div class="window-hstack">
+                <input type="text" class="server-cfg-motd-input" placeholder="Message of the Day">
+                <button type="button" class="window-btn window-btn-suggested server-cfg-motd-btn">Save MOTD</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="server-cfg-admin-section window-section" style="display: none;">
+        <div class="window-section-title">Server Options</div>
+        <div class="window-section-body window-vstack">
+            <div class="window-row-between">
+                <label>Gravatar Fallback</label>
+                <select class="server-cfg-gravatar-select">
+                    <option value="monsterid">monsterid</option>
+                    <option value="identicon">identicon</option>
+                    <option value="wavatar">wavatar</option>
+                    <option value="retro">retro</option>
+                    <option value="robohash">robohash</option>
+                    <option value="mp">mp</option>
+                    <option value="blank">blank</option>
+                </select>
+            </div>
+
+            <div class="window-row-between">
+                <label>Infinite Signup Group</label>
+                <select class="server-cfg-infinite-select"></select>
+            </div>
+
+            <div class="window-hstack">
+                <input type="text" class="server-cfg-domain-input" placeholder="External domain">
+                <input type="number" class="server-cfg-port-input" placeholder="External port">
+                <button type="button" class="window-btn window-btn-suggested server-cfg-ext-btn">Save External
+                    Address</button>
+            </div>
+
+            <div class="window-row-between">
+                <label>Storage Backend</label>
+                <select class="server-cfg-storage-select"></select>
+            </div>
+
+            <div class="server-cfg-plugins-list window-vstack"></div>
+        </div>
+    </div>
+</div>
