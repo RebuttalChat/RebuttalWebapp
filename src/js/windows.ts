@@ -129,12 +129,18 @@ export function create_window_manager(
 
     function sync_bell_button(auto_focus: boolean): void {
         if (!bell_btn) return;
+        const theme = client.get_app().get_settings().get_theme();
+        const icon_file = auto_focus ? 'bellon.svg' : 'belloff.svg';
         bell_btn.setAttribute('aria-pressed', auto_focus ? 'true' : 'false');
         bell_btn.classList.toggle('muted', !auto_focus);
-        bell_btn.textContent = auto_focus ? '🔔' : '🔕';
+        const img = bell_btn.querySelector('img');
+        if (img) {
+            img.dataset.src = icon_file;
+            img.src = `img/${theme}/${icon_file}`;
+        }
         bell_btn.title = auto_focus
             ? 'Auto-focus when updated'
-            : "Updates muted (won't steal focus)";
+            : "Muted";
     }
 
     function rebuild_sidebar_rows(): void {
@@ -166,10 +172,14 @@ export function create_window_manager(
             row.classList.toggle('selected', active_window_id === wid);
             row.classList.toggle('unread', entry.unread_update);
 
-            const icon = row.querySelector('.plugin-window-icon');
+            const icon = row.querySelector<HTMLImageElement>('.plugin-window-icon');
             if (icon) {
-                icon.textContent = entry.auto_focus ? '⚙' : '🔕';
+                const theme = client.get_app().get_settings().get_theme();
+                const icon_file = entry.auto_focus ? 'settingbutton.svg' : 'belloff.svg';
+                icon.dataset.src = icon_file;
+                icon.src = `img/${theme}/${icon_file}`;
             }
+
             const label = row.querySelector('.room-selector-text');
             if (label) {
                 label.textContent = entry.window.title;

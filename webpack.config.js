@@ -18,6 +18,7 @@ const config = {
   },
 
   mode: "development",
+  devtool: "source-map",
   entry: "./src/js/main.ts",
   output: {
     path: path.resolve(__dirname, "dist"),

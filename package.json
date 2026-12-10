@@ -8,11 +8,13 @@
   "devDependencies": {
     "@babel/core": "^7.27.4",
     "@babel/preset-env": "^7.27.2",
+    "@playwright/test": "^1.65.2",
     "@types/jest": "^30.0.0",
     "@types/node": "^22.15.29",
     "@types/qrcode": "^1.5.5",
     "@types/sanitize-html": "^2.16.0",
     "@types/webpack": "^5.28.5",
+    "@types/ws": "^8.18.2",
     "@typescript-eslint/eslint-plugin": "^8.33.1",
     "@typescript-eslint/parser": "^8.33.1",
     "babel-jest": "^30.0.0-beta.3",
@@ -27,6 +29,7 @@
     "raw-loader": "^4.0.2",
     "sass": "^1.89.2",
     "sass-migrator": "^2.3.2",
+    "selfsigned": "^5.5.0",
     "style-loader": "^4.0.0",
     "ts-interface-builder": "^0.3.3",
     "ts-jest": "^29.3.4",
@@ -37,14 +40,16 @@
     "typescript-eslint": "^8.33.1",
     "uuid": "^14.0.0",
     "webpack": "^5.104.1",
-    "webpack-cli": "^6.0.1"
+    "webpack-cli": "^6.0.1",
+    "ws": "^8.23.2"
   },
   "scripts": {
-    "build-protocol-iface": "ts-interface-builder protocol/iface/*.iface.ts protocol/iface/v0/*.iface.ts protocol/iface/v1/*.iface.ts",
+    "build-protocol-iface": "node build-protocol.js",
     "build": "yarn run build-protocol-iface && sass src:dist && yarn run webpack && yarn run build-theme-list",
     "build-zip": "yarn run build && cd dist/ && tar -czf ../webapp.tar.gz * && cd -",
     "build-theme-list": "./rebuild-theme-list.sh",
     "test": "yarn run build-protocol-iface &&  jest",
+    "test-play": "yarn run build && playwright test",
     "prepare": "ts-patch install"
   },
   "dependencies": {

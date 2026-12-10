@@ -607,6 +607,26 @@ export function create_client(connection_id: ConnUUID, app: RebuttalApp, hostnam
             this.ws.onclose = () => {
                 this.el.login_disconnected.style.display = '';
                 this.el.signup_disconnected.style.display = '';
+                this.peer_id = null;
+                this.current_voice = null;
+                this.close_connections();
+
+                const active_tab = this.get_app().get_active_tab();
+                if (active_tab === null || active_tab === this.connection_id) {
+                    const client_settings = document.getElementById('popupsettings');
+                    if (client_settings) {
+                        client_settings.style.display = 'none';
+                    }
+                    const server_settings = document.getElementById('popupserver');
+                    if (server_settings) {
+                        server_settings.style.display = 'none';
+                    }
+                    this.window_mgr?.hide_overlay();
+                    this.get_app().hide_custom();
+                    this.get_app().close_context_menu();
+                    this.get_app().close_fullscreen();
+                }
+
                 this.show_login();
                 this.ws = null;
                 setTimeout(() => { this.connect() }, reconnect_time);
@@ -843,6 +863,7 @@ export function create_client(connection_id: ConnUUID, app: RebuttalApp, hostnam
                                     client_template_text_message,
                                     { messageid: '' + message.idx },
                                 );
+                                message_div.classList.toggle('message-even', (message.idx ?? 0) % 2 === 0);
                                 const message_user_text = <HTMLElement>message_div.getElementsByClassName('messageusertext')[0];
                                 const message_user_image = <HTMLImageElement>message_div.getElementsByClassName('messageavatar')[0];
                                 const message_message = <HTMLSpanElement>message_div.getElementsByClassName('messagemessage')[0];
@@ -947,7 +968,7 @@ export function create_client(connection_id: ConnUUID, app: RebuttalApp, hostnam
                         }
                     }
                     // If the user was scrolled to the bottom, move down to bottom of new message.
-                    // If the user has scrolled away to another message, don't jolt the screen! 
+                    // If the user has scrolled away to another message, don't jolt the screen!
                     if (this.last_chat_y_pos === 0) {
                         this.skip_scroll_calc = true;
                         this.el.text_chat_scroller.scrollTo(
@@ -962,6 +983,7 @@ export function create_client(connection_id: ConnUUID, app: RebuttalApp, hostnam
                 // Input Section
                 if (this.cached_file_upload) {
                     this.el.dnd_outer.style.display = '';
+                    this.el.dnd.style.display = '';
                     const image = this.el.dnd_img;
                     const reader = new FileReader();
                     reader.onload = function (event) {
@@ -1220,8 +1242,8 @@ export function create_client(connection_id: ConnUUID, app: RebuttalApp, hostnam
 
             if (is_live) {
                 const stream_title = live_label_text
-                    ? `${display_name} — ${live_label_text}`
-                    : `${display_name} — Screen Share`;
+                    ? `${display_name} - ${live_label_text}`
+                    : `${display_name} - Screen Share`;
 
                 live_avatar.src = avatar_url;
                 live_title.textContent = stream_title;
@@ -1720,13 +1742,12 @@ export function create_client(connection_id: ConnUUID, app: RebuttalApp, hostnam
         },
         update_autocomplete(userlist: v1_shared_user[] | null) {
             let count = 0;
-            const ac = document.getElementById('autocomplete')
-            if (ac == null) {
+            if (this.el.text_auto_complete == null) {
                 return;
             }
             if (userlist == null) {
                 this.el.text_auto_complete.style.display = 'none';
-                ac.textContent = '';
+                this.el.text_auto_complete.textContent = '';
                 return;
             }
             this.el.text_auto_complete.style.display = '';
@@ -1781,6 +1802,38 @@ export function create_client(connection_id: ConnUUID, app: RebuttalApp, hostnam
             }
             // Add callback to cancel sending attachment
             this.el.dnd_cancel.onclick = () => { this.cached_file_upload = null; this.populate_room(); };
+            const attach_image_file = (files: FileList | null | undefined): boolean => {
+                if (!files || files.length === 0) {
+                    return false;
+                }
+                for (const file of files) {
+                    if (file.type.startsWith('image/')) {
+                        this.cached_file_upload = file;
+                        this.populate_room();
+                        return true;
+                    }
+                }
+                return false;
+            };
+
+            const handle_dragover = (event: DragEvent) => {
+                event.preventDefault();
+            };
+            const handle_drop = (event: DragEvent) => {
+                if (attach_image_file(event.dataTransfer?.files)) {
+                    event.preventDefault();
+                }
+            };
+
+            this.el.text_view.ondragover = handle_dragover;
+            this.el.text_view.ondrop = handle_drop;
+            this.el.text_input.ondragover = handle_dragover;
+            this.el.text_input.ondrop = handle_drop;
+            this.el.text_input.onpaste = (event: ClipboardEvent) => {
+                if (attach_image_file(event.clipboardData?.files)) {
+                    event.preventDefault();
+                }
+            };
 
             // Callback to scroller moved
             const scroller = this.el.text_chat_scroller;
@@ -1988,35 +2041,35 @@ export function create_client(connection_id: ConnUUID, app: RebuttalApp, hostnam
         },
         send_message() {
             const text = this.el.text_input.value;
+            const room_id = this.get_current_view()!.id;
+            const tags = [...this.cached_tags];
+            const upload_file = this.cached_file_upload;
 
-            if (this.cached_file_upload) {
+            if (upload_file) {
                 const reader = new FileReader();
                 reader.onload = (event) => {
-                    if (!this.cached_file_upload) {
-                        return;
-                    }
                     if (event.target) {
                         const result = event.target.result as string;
                         const split = result.split(',');
                         this.send.message_with_upload(
-                            rebuttal.get_current_view()!.id,
+                            room_id,
                             {
                                 text,
-                                tags: rebuttal.cached_tags,
+                                tags,
                                 url: null
                             },
                             "upload",
                             split[1]
                         );
-
                     }
                 };
-                reader.readAsDataURL(this.cached_file_upload);
+                reader.readAsDataURL(upload_file);
             } else {
-                this.send.message(this.get_current_view()!.id,
+                this.send.message(
+                    room_id,
                     {
                         text,
-                        tags: this.cached_tags,
+                        tags,
                         url: null
                     }
                 );
@@ -2026,6 +2079,7 @@ export function create_client(connection_id: ConnUUID, app: RebuttalApp, hostnam
             rebuttal.cached_file_upload = null;
             rebuttal.populate_room();
             rebuttal.el.text_input.focus();
+
         },
     };
 

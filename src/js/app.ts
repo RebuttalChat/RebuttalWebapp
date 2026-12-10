@@ -193,6 +193,9 @@ export function create_app(no_init = false) {
             // document.getElementById("add_server_form")!.onsubmit = (e) => { return this.add_client(e); };
         },
         set_theme(theme: string) {
+            if (this.get_settings().get_theme() !== theme) {
+                this.get_settings().set_theme(theme);
+            }
             // Change CSS
             const oldlinks = document.getElementsByTagName('link');
             const head = document.getElementsByTagName('head')[0];
@@ -222,6 +225,7 @@ export function create_app(no_init = false) {
                     }
                 }
             }
+            this.update_device_state();
         },
         get_active_tab: function (): ConnUUID | null {
             return this.active_tab;

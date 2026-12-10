@@ -51,6 +51,8 @@
     cursor: pointer;
     padding: 4px 6px;
     border-radius: 6px;
+    width: 16px;
+    height: 16px;
 
     &:hover {
         background-color: theme.$highlight;
@@ -210,4 +212,10 @@
 
 .plugin-window-selector.unread .room-selector-text {
     font-weight: 700;
+}
+
+
+.plugin-window-icon {
+    width: theme.$iconsize;
+    height: theme.$iconsize;
 }

@@ -5,3 +5,8 @@ thumbs.db
 .idea/
 .vscode/
 webapp.tar.gz
+.last-run.json
+
+# We'll come back to try again later
+playwright.config.ts
+play/

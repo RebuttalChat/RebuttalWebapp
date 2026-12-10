@@ -13,6 +13,9 @@ export default {
     "^.+\\.js$": ["ts-jest", { tsconfig: { allowJs: true } }],
     "^.+\\.(html)$": "jest-transform-stub",
   },
+  roots: [
+    "<rootDir>/test",
+  ],
   transformIgnorePatterns: [
     "/node_modules/(?!(uuid)/)",
   ],
