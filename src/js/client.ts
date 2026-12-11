@@ -1443,6 +1443,12 @@ export function create_client(connection_id: ConnUUID, app: RebuttalApp, hostnam
             const pc = new RTCPeerConnection({
                 bundlePolicy: 'max-bundle',
                 iceServers: [
+                    {
+                        urls: [
+                            "stun:stun1.l.google.com:19302",
+                            "stun:stun4.l.google.com:19302",
+                        ],
+                    }
                 ]
             });
             this.local_video_transceivers.set(peer_id, {});
