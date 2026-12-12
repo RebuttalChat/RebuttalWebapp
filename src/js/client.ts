@@ -107,6 +107,7 @@ export function create_client(connection_id: ConnUUID, app: RebuttalApp, hostnam
     const login_reply = <HTMLParagraphElement>document.getElementById(connection_id + "-login-reply");
     const login_disconnected = <HTMLImageElement>document.getElementById(connection_id + "-login-disconnected");
     const login_twofa = <HTMLInputElement>document.getElementById(connection_id + "-login-2fa-code");
+    const login_twofa_label = <HTMLLabelElement>document.getElementById(connection_id + "-login-2fa-label");
 
     const signup_go_login = <HTMLSpanElement>document.getElementById(connection_id + "-signup-go-login");
     const signup_view = <HTMLDivElement>document.getElementById(connection_id + "-signup-view");
@@ -235,6 +236,7 @@ export function create_client(connection_id: ConnUUID, app: RebuttalApp, hostnam
             login_reply,
             login_disconnected,
             login_twofa,
+            login_twofa_label,
             text_chat_scroller,
             text_input_form,
             text_auto_complete,
@@ -284,29 +286,23 @@ export function create_client(connection_id: ConnUUID, app: RebuttalApp, hostnam
         },
         show_login() {
             this.hide_popups();
+
             this.el.core_view.style.display = "none";
             this.el.login_view.style.display = "";
             this.el.signup_view.style.display = 'none';
+
+            this.el.login_twofa.style.display = 'none';
+            this.el.login_twofa_label.style.display = 'none';
         },
         show_login_two_factor() {
-            this.show_login();
-            this.el.login_reply.textContent = "Enter your 6-digit authenticator code to finish signing in.";
-            const existing_input = document.getElementById(this.connection_id + "-login-2fa-code") as HTMLInputElement | null;
-            if (existing_input) {
-                existing_input.style.display = '';
-                existing_input.value = '';
-                existing_input.focus();
-                return;
-            }
-            const code_input = document.createElement('input');
-            code_input.id = this.connection_id + "-login-2fa-code";
-            code_input.type = "text";
-            code_input.inputMode = "numeric";
-            code_input.autocomplete = "one-time-code";
-            code_input.placeholder = "6-digit 2FA code";
-            code_input.maxLength = 6;
-            this.el.login_password.insertAdjacentElement('afterend', code_input);
-            code_input.focus();
+            this.hide_popups();
+
+            this.el.core_view.style.display = "none";
+            this.el.login_view.style.display = "";
+            this.el.signup_view.style.display = 'none';
+
+            this.el.login_twofa.style.display = 'block';
+            this.el.login_twofa_label.style.display = 'block';
         },
         clear_errors() {
             this.el.login_reply.textContent = '';
@@ -1972,9 +1968,10 @@ export function create_client(connection_id: ConnUUID, app: RebuttalApp, hostnam
             /* Login */
             this.el.login_form.onsubmit = (event) => {
                 event.preventDefault();
-                const code_input = document.getElementById(this.connection_id + "-login-2fa-code") as HTMLInputElement | null;
-                if (code_input && code_input.style.display !== 'none' && code_input.value.trim().length > 0) {
-                    this.send.login_two_factor(code_input.value.trim());
+                const code = this.el.login_twofa.value.length > 0 ? this.el.login_twofa.value : undefined;
+                if (code !== undefined) {
+                    this.send.login_two_factor(code);
+                    this.el.login_twofa.value = "";
                     return;
                 }
                 this.username = this.el.login_name.value;

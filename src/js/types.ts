@@ -207,6 +207,7 @@ export interface ClientHTML {
     login_reply: HTMLParagraphElement,
     login_disconnected: HTMLImageElement,
     login_twofa: HTMLInputElement,
+    login_twofa_label: HTMLLabelElement,
     login_go_signup: HTMLSpanElement,
 
     signup_view: HTMLDivElement,
