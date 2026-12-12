@@ -309,7 +309,12 @@ export function create_client(connection_id: ConnUUID, app: RebuttalApp, hostnam
             this.el.signup_reply.textContent = '';
         },
         add_error(message: string) {
-            this.el.login_reply.textContent = this.el.signup_reply.textContent = this.el.signup_reply.textContent + "\n" + message;
+            const existing = this.el.signup_reply.textContent
+                ? this.el.signup_reply.textContent.split("\n")
+                : [];
+            const updated = [...existing, message].slice(-2).join("\n");
+
+            this.el.login_reply.textContent = this.el.signup_reply.textContent = updated;
         },
         set_user_uuid(userid: UserUUID) {
             this.user_uuid = userid;
