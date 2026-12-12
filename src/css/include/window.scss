@@ -49,10 +49,8 @@
     color: inherit;
     font-family: inherit;
     cursor: pointer;
-    padding: 4px 6px;
+    padding: 2px 2px;
     border-radius: 6px;
-    width: 16px;
-    height: 16px;
 
     &:hover {
         background-color: theme.$highlight;
@@ -61,6 +59,10 @@
     &.muted {
         opacity: 0.55;
     }
+}
+
+.window-control-button {
+    min-width: 24px;
 }
 
 .window-body {

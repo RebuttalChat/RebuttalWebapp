@@ -141,7 +141,6 @@
 
         &.open {
             transform: translateX(0);
-            box-shadow: 4px 0 16px rgba(0, 0, 0, 0.45);
 
             .pane-drawer-arrow {
                 transform: rotate(-135deg);
@@ -159,7 +158,6 @@
 
         &.open {
             transform: translateX(0);
-            box-shadow: -4px 0 16px rgba(0, 0, 0, 0.45);
 
             .pane-drawer-arrow {
                 transform: rotate(45deg);
