@@ -121,6 +121,12 @@ export function create_window_manager(
         if (close_btn) {
             close_btn.onclick = () => hide_overlay();
         }
+        backdrop_el.onclick = (e: MouseEvent) => {
+            if (e.target === backdrop_el) {
+                hide_overlay();
+            }
+        };
+
 
         if (backdrop_el.parentElement !== client.el.core_view) {
             client.el.core_view.appendChild(backdrop_el);

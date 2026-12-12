@@ -545,4 +545,10 @@ export function init_server_settings_ui(app: RebuttalApp, server_btn: HTMLElemen
             popup.style.display = 'none';
         };
     }
+    popup.onclick = (e: MouseEvent) => {
+        if (e.target === popup) {
+            popup.style.display = 'none';
+        }
+    };
+
 }
