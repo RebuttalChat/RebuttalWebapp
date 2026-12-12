@@ -614,7 +614,8 @@ export function create_client(connection_id: ConnUUID, app: RebuttalApp, hostnam
                 const unknown_packet: unknown = JSON.parse(message.data);
                 handle_message(this, unknown_packet);
             };
-            this.ws.onclose = () => {
+            this.ws.onclose = (event: CloseEvent) => {
+                this.add_error(event.reason);
                 this.el.login_disconnected.style.display = '';
                 this.el.signup_disconnected.style.display = '';
                 this.el.login_twofa.style.display = 'none';
@@ -1947,7 +1948,7 @@ export function create_client(connection_id: ConnUUID, app: RebuttalApp, hostnam
                     this.el.signup_reply.textContent = "Invalid invite code";
                     return;
                 }
-                if (this.el.signup_pass1.value == this.el.signup_pass2.value && this.el.signup_pass1.value.length >= 7) {
+                if (this.el.signup_pass1.value == this.el.signup_pass2.value && this.el.signup_pass1.value.length > 9) {
                     this.username = this.el.login_name.value = this.el.signup_name.value;
                     this.password = this.el.login_password.value = this.el.signup_pass1.value;
                     const friendly_name = this.el.signup_friendly_name.value;
@@ -1965,7 +1966,7 @@ export function create_client(connection_id: ConnUUID, app: RebuttalApp, hostnam
                         this.el.signup_reply.textContent = "Friendly name must be at least 3 characters long and /a-zA-Z0-9-_ /";
                     }
                 } else {
-                    this.el.signup_reply.textContent = "Passwords must match and be at least 7 characters long.";
+                    this.el.signup_reply.textContent = "Passwords must match and be at least 10 characters long.";
                 }
             }
             /* Login */

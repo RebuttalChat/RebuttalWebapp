@@ -89,9 +89,7 @@ export function handle_message(client: RebuttalClientInternal,
                 client.set_user_uuid(user_id);
                 client.set_peer_id(peer_id);
                 client.get_app().play_sound('login');
-            } else {
-                client.show_login();
-                client.add_error('Invalid email or password');
+                client.clear_errors();
             }
         }
             return;
