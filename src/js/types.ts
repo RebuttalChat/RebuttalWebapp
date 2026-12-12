@@ -206,6 +206,8 @@ export interface ClientHTML {
     login_desc: HTMLParagraphElement,
     login_reply: HTMLParagraphElement,
     login_disconnected: HTMLImageElement,
+    login_twofa: HTMLInputElement,
+    login_go_signup: HTMLSpanElement,
 
     signup_view: HTMLDivElement,
     signup_form: HTMLFormElement,
@@ -217,6 +219,7 @@ export interface ClientHTML {
     signup_pass2: HTMLInputElement,
     signup_reply: HTMLParagraphElement,
     signup_disconnected: HTMLImageElement,
+    signup_go_login: HTMLSpanElement,
 
     room_list: HTMLDivElement,
     add_room_button: HTMLDivElement,
@@ -346,6 +349,7 @@ export interface RebuttalClient {
     show_login_two_factor(),
     show_sign_up(),
     add_error(message: string),
+    clear_errors(),
 
     get_peer_id(): PeerUUID | null,
     set_peer_id(peer_id: PeerUUID | null): void,

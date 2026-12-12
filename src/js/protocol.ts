@@ -71,12 +71,6 @@ export function handle_message(client: RebuttalClientInternal,
             }
         }
             return;
-        case "error": {
-            client.add_error(
-                client.get_app().get_parser().parse(packet.message).innerHTML
-            );
-        }
-            return;
         case "disconnect": {
             const user = client.get_user_by_uuid(packet.user_id);
             if (user?.peers) {

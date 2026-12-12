@@ -97,6 +97,7 @@ export function create_client(connection_id: ConnUUID, app: RebuttalApp, hostnam
         app_window.innerHTML = app_window.innerHTML + client_html.innerHTML;
     }
 
+    const login_go_signup = <HTMLSpanElement>document.getElementById(connection_id + "-login-go-signup");
     const login_form = <HTMLFormElement>document.getElementById(connection_id + "-login-form");
     const login_view = <HTMLDivElement>document.getElementById(connection_id + "-login-view");
     const login_desc = <HTMLParagraphElement>document.getElementById(connection_id + "-login-desc");
@@ -105,7 +106,9 @@ export function create_client(connection_id: ConnUUID, app: RebuttalApp, hostnam
     const login_image = <HTMLImageElement>document.getElementById(connection_id + "-login-img");
     const login_reply = <HTMLParagraphElement>document.getElementById(connection_id + "-login-reply");
     const login_disconnected = <HTMLImageElement>document.getElementById(connection_id + "-login-disconnected");
+    const login_twofa = <HTMLInputElement>document.getElementById(connection_id + "-login-2fa-code");
 
+    const signup_go_login = <HTMLSpanElement>document.getElementById(connection_id + "-signup-go-login");
     const signup_view = <HTMLDivElement>document.getElementById(connection_id + "-signup-view");
     const signup_form = <HTMLFormElement>document.getElementById(connection_id + "-signup-form");
     const signup_image = <HTMLImageElement>document.getElementById(connection_id + "-signup-img");
@@ -222,6 +225,7 @@ export function create_client(connection_id: ConnUUID, app: RebuttalApp, hostnam
             text_view,
             text_input,
             voice_view,
+            login_go_signup,
             login_form,
             login_view,
             login_name,
@@ -230,6 +234,7 @@ export function create_client(connection_id: ConnUUID, app: RebuttalApp, hostnam
             login_desc,
             login_reply,
             login_disconnected,
+            login_twofa,
             text_chat_scroller,
             text_input_form,
             text_auto_complete,
@@ -256,6 +261,7 @@ export function create_client(connection_id: ConnUUID, app: RebuttalApp, hostnam
             signup_pass2,
             signup_reply,
             signup_disconnected,
+            signup_go_login,
             add_room_popup,
             add_room_name,
             add_room_type,
@@ -302,8 +308,12 @@ export function create_client(connection_id: ConnUUID, app: RebuttalApp, hostnam
             this.el.login_password.insertAdjacentElement('afterend', code_input);
             code_input.focus();
         },
+        clear_errors() {
+            this.el.login_reply.textContent = '';
+            this.el.signup_reply.textContent = '';
+        },
         add_error(message: string) {
-            this.el.login_reply.innerHTML = this.el.signup_reply.innerHTML = this.el.signup_reply.innerHTML + "\n" + message;
+            this.el.login_reply.textContent = this.el.signup_reply.textContent = this.el.signup_reply.textContent + "\n" + message;
         },
         set_user_uuid(userid: UserUUID) {
             this.user_uuid = userid;
@@ -607,6 +617,9 @@ export function create_client(connection_id: ConnUUID, app: RebuttalApp, hostnam
             this.ws.onclose = () => {
                 this.el.login_disconnected.style.display = '';
                 this.el.signup_disconnected.style.display = '';
+                this.el.login_twofa.style.display = 'none';
+                this.el.login_twofa.value = '';
+
                 this.peer_id = null;
                 this.current_voice = null;
                 this.close_connections();
@@ -1801,11 +1814,19 @@ export function create_client(connection_id: ConnUUID, app: RebuttalApp, hostnam
         },
         init() {
             rebuttal.window_mgr = create_window_manager(this);
+            rebuttal.el.login_go_signup.onclick = () => {
+                this.show_sign_up();
+            }
+            rebuttal.el.signup_go_login.onclick = () => {
+                this.show_login();
+            }
             if (credentials.invite) {
                 this.show_sign_up();
             } else {
                 this.show_login();
             }
+            // No specific invite, fallback to infinite sign_up.
+            credentials.invite = "sign_up";
             // Add callback to cancel sending attachment
             this.el.dnd_cancel.onclick = () => { this.cached_file_upload = null; this.populate_room(); };
             const attach_image_file = (files: FileList | null | undefined): boolean => {
