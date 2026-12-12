@@ -291,6 +291,12 @@ export function init_settings_ui(app: RebuttalApp, settings_btn: HTMLElement, th
             popup.style.display = 'none';
         };
     }
+    popup.onclick = (e: MouseEvent) => {
+        if (e.target === popup) {
+            popup.style.display = 'none';
+        }
+    };
+
     const initial_font = settings.get_font();
     if (initial_font) {
         document.body.style.fontFamily = initial_font;

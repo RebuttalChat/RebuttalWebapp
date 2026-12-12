@@ -9,11 +9,199 @@
 }
 
 .client-core-view {
+    position: relative;
     display: flex;
     justify-content: space-between;
     align-items: stretch;
     flex-grow: 1;
     align-self: stretch;
+    overflow: hidden;
+}
+
+
+.pane-drawer {
+    display: flex;
+    flex-direction: row;
+    align-items: stretch;
+    flex-shrink: 0;
+    z-index: 3;
+    transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.room-list,
+.user-list {
+    flex-grow: 0;
+    background-color: theme.$col1;
+    min-width: calc(6 * theme.$iconsize);
+    height: 100%;
+    overflow-y: auto;
+    overflow-x: hidden;
+    flex-shrink: 0;
+    cursor: default;
+}
+
+.pane-drawer-tab {
+    position: relative;
+    align-self: center;
+    width: 22px;
+    height: 56px;
+    padding: 0;
+    border: 1px solid theme.$highlight;
+    background-color: theme.$col1;
+    color: inherit;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    opacity: 0.85;
+    transition: opacity 0.15s ease, background-color 0.15s ease;
+
+    &:hover {
+        opacity: 1;
+        background-color: theme.$col2;
+    }
+}
+
+.pane-drawer-tab-left {
+    border-left: 0;
+    border-radius: 0 10px 10px 0;
+}
+
+.pane-drawer-tab-right {
+    border-right: 0;
+    border-radius: 10px 0 0 10px;
+}
+
+.pane-drawer-arrow {
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    border-top: 2px solid currentColor;
+    border-right: 2px solid currentColor;
+    transition: transform 0.24s ease;
+}
+
+.drawer-backdrop {
+    display: none;
+}
+
+@media (min-aspect-ratio: 1/1) {
+    .pane-drawer-tab-left .pane-drawer-arrow {
+        transform: rotate(-135deg);
+    }
+
+    .pane-drawer-tab-right .pane-drawer-arrow {
+        transform: rotate(45deg);
+    }
+
+    .pane-drawer-left.collapsed {
+        margin-left: calc(-6 * theme.$iconsize);
+
+        .pane-drawer-arrow {
+            transform: rotate(45deg);
+        }
+    }
+
+    .pane-drawer-right.collapsed {
+        margin-right: calc(-6 * theme.$iconsize);
+
+        .pane-drawer-arrow {
+            transform: rotate(-135deg);
+        }
+    }
+}
+
+@media (max-aspect-ratio: 1/1) {
+    .mid-view {
+        width: 100%;
+        min-width: 0;
+    }
+
+    .pane-drawer {
+        position: absolute;
+        top: 0;
+        bottom: 0;
+        pointer-events: none;
+    }
+
+    .pane-drawer .room-list,
+    .pane-drawer .user-list,
+    .pane-drawer .pane-drawer-tab {
+        pointer-events: auto;
+    }
+
+    .pane-drawer-left {
+        left: 0;
+        transform: translateX(calc(-100% + 22px));
+
+        .pane-drawer-arrow {
+            transform: rotate(45deg);
+        }
+
+        &.open {
+            transform: translateX(0);
+            box-shadow: 4px 0 16px rgba(0, 0, 0, 0.45);
+
+            .pane-drawer-arrow {
+                transform: rotate(-135deg);
+            }
+        }
+    }
+
+    .pane-drawer-right {
+        right: 0;
+        transform: translateX(calc(100% - 22px));
+
+        .pane-drawer-arrow {
+            transform: rotate(-135deg);
+        }
+
+        &.open {
+            transform: translateX(0);
+            box-shadow: -4px 0 16px rgba(0, 0, 0, 0.45);
+
+            .pane-drawer-arrow {
+                transform: rotate(45deg);
+            }
+        }
+    }
+
+    .drawer-backdrop.visible {
+        display: block;
+        position: absolute;
+        inset: 0;
+        background: rgba(0, 0, 0, 0.35);
+        z-index: 2;
+    }
+
+    .chat-scroller {
+        padding-left: 24px;
+        padding-right: 24px;
+    }
+
+    .videodiv,
+    .livediv,
+    canvas.blurcanvas {
+        width: 100%;
+        max-width: 444px;
+        height: auto;
+        aspect-ratio: 16 / 9;
+    }
+
+    .voice-lobby {
+        min-width: 0;
+        width: calc(100% - 56px);
+        padding: 20px 16px;
+    }
+
+    .login-view,
+    .signup-view {
+        padding: 24px 20px;
+        border-radius: 28px;
+        width: calc(100% - 24px);
+        max-width: 420px;
+    }
 }
 
 .login-view,
@@ -24,7 +212,6 @@
     padding: 40px;
     border: 0px;
     border-radius: 50px;
-    align-items: center;
 }
 
 .login-img,
@@ -601,6 +788,11 @@ canvas.blurcanvas {
 .signup-disconnected {
     max-width: 100px;
     max-height: 100px;
+}
+
+.twofa,
+.twofa-label {
+    display: none;
 }
 
 .voice-lobby {

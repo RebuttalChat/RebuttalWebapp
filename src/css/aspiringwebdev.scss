@@ -1,7 +1,6 @@
-@use "theme" with (
-    $col1: black,
+@use "theme" with ($col1: #060910,
     $col2: black,
-    $highlight: blue,
+    $highlight: #394a6d,
     $iconsize: 24px,
 );
 
@@ -14,49 +13,204 @@
 
 body {
     font-family: monospace;
-    color: white;
+    color: #e6edf3;
 }
 
-.userlist {
-    border-left: 1px solid #394a6d;
-}
-
-.roomlist {
+.serverpane {
+    background-color: black;
     border-right: 1px solid #394a6d;
 }
 
-.login {
+.room-list {
+    background-color: black;
+    border-right: 1px solid #394a6d;
+}
+
+.user-list {
+    background-color: black;
+    border-left: 1px solid #394a6d;
+}
+
+.chatroominput {
+    border-top: 1px solid #394a6d;
+}
+
+.login-view,
+.signup-view,
+.add_server_room form,
+.popup-container,
+.settings,
+.server,
+.invite,
+.popupcustom,
+.window-card,
+.voice-lobby,
+.videodiv,
+.livediv {
+    background-color: #060910;
     border: 1px solid #394a6d;
+    border-radius: 0;
+}
+
+.videodiv::after,
+.livediv::after {
+    border-radius: 0;
+    border: 1px solid #394a6d;
+    top: -1px;
+    bottom: -1px;
+    left: -1px;
+    right: -1px;
+}
+
+div.videodiv.videodivtalking,
+div.videodiv.videodivtalking::after {
+    border-color: yellow;
+    box-shadow: none;
+}
+
+.settingbutton,
+.serverbutton {
+    background-color: black;
+    border: 1px solid #394a6d;
+}
+
+.settingbutton:hover,
+.serverbutton:hover {
+    border-color: yellow;
+}
+
+.useronline,
+.usertalking {
+    color: #00d7ff;
+}
+
+.room-selector,
+.user-selector,
+.room-add,
+.user-add {
+    padding: 2px 4px;
+}
+
+.room-selector:hover,
+.user-selector:hover,
+.room-add:hover,
+.user-add:hover,
+.contextmenuitem:hover {
+    background-color: #131c2e;
+    color: yellow;
+}
+
+.room-selector.selected {
+    background-color: #1b2842;
+    color: yellow;
+    border-left: 2px solid yellow;
+}
+
+.message:hover {
+    background-color: #0c121e;
+}
+
+.message.tagged {
+    background-color: #131c2e;
+    border-left: 2px solid #00d7ff;
+}
+
+.tab {
+    background-color: black;
+    border: 1px solid #394a6d;
+    border-radius: 0;
+    color: #e6edf3;
+    cursor: pointer;
+}
+
+.tab:hover {
+    border-color: yellow;
+    color: yellow;
+}
+
+.tab.selected {
+    background-color: #1b2842;
+    border-color: yellow;
+    color: yellow;
 }
 
 input[type=text],
-input[type=password] {
+input[type=password],
+input[type=email],
+input[type=number],
+textarea,
+select {
     background-color: black;
     border: 1px solid #394a6d;
+    border-radius: 0;
     color: white;
+    font-family: monospace;
+    margin: 4px 2px;
+    padding: 4px 6px;
+}
+
+input:focus,
+textarea:focus,
+select:focus {
+    outline: none;
+    border-color: yellow;
+}
+
+textarea.chatroominputtext {
+    border: none;
+    margin: 0;
+}
+
+button,
+input[type=button],
+input[type=submit],
+input[type=reset],
+.window-btn,
+.voice-lobby-join,
+.watchstreambutton {
+    background-color: black;
+    border: 1px solid #394a6d;
+    border-radius: 0;
+    color: white;
+    font-family: monospace;
     text-decoration: none;
     margin: 4px 2px;
+    padding: 4px 10px;
     cursor: pointer;
 }
 
-input[type=button],
-input[type=submit],
-input[type=reset] {
-    background-color: black;
-    border: 1px solid #394a6d;
-    color: white;
-    text-decoration: none;
-    margin: 4px 2px;
-    cursor: pointer;
+button:hover,
+input[type=button]:hover,
+input[type=submit]:hover,
+input[type=reset]:hover,
+.window-btn:hover,
+.voice-lobby-join:hover,
+.watchstreambutton:hover {
+    background-color: #1b2842;
+    border-color: yellow;
+    color: yellow;
+}
+
+.window-btn-destructive {
+    border-color: #ff5555;
+    color: #ff5555;
+
+    &:hover {
+        background-color: #ff5555;
+        border-color: #ff5555;
+        color: black;
+    }
 }
 
 .custom-select__trigger {
     background-color: black;
+    border: 1px solid #394a6d;
     color: white;
 }
 
 .custom-options {
     background-color: black;
+    border: 1px solid #394a6d;
 }
 
 .custom-option {
@@ -67,15 +221,13 @@ input[type=reset] {
     color: yellow;
 }
 
+.custom-option.selected,
 .custom-option:selected {
     color: black;
     background-color: yellow;
 }
 
-.arrow::before {
-    background-color: white;
-}
-
+.arrow::before,
 .arrow::after {
     background-color: white;
 }

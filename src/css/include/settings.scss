@@ -7,10 +7,10 @@
 .popupscreenshare {
     position: fixed;
     z-index: 10;
-    left: 0px;
+    inset: 0;
     width: 100vw;
-    top: 0px;
-    height: 100vh;
+    height: 100dvh;
+    padding: 24px;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -23,12 +23,40 @@
 .popupcustom {
     min-width: 400px;
     min-height: 600px;
+    max-width: 100%;
+    max-height: 100%;
+    overflow: auto;
     background-color: theme.$col1;
     border-radius: 50px;
     padding: 40px;
     display: flex;
     flex-direction: column;
 }
+
+@media (max-aspect-ratio: 1/1) {
+
+    .popupsettings,
+    .popupserver,
+    .popupinvite,
+    .popupcustomouter,
+    .popupscreenshare {
+        padding: 10px;
+    }
+
+    .settings,
+    .server,
+    .invite,
+    .popupcustom {
+        min-width: 0;
+        min-height: 0;
+        width: 100%;
+        max-width: 100%;
+        max-height: 100%;
+        border-radius: 20px;
+        padding: 16px;
+    }
+}
+
 
 .settingbutton,
 .serverbutton {

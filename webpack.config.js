@@ -12,9 +12,13 @@ const config = {
     extensionAlias: {
       '.js': ['.ts', '.tsx', '.js'],
     },
+    alias: {
+      'rebuttal-protocol': path.resolve(__dirname, 'protocol'),
+    },
   },
 
   mode: "development",
+  devtool: "source-map",
   entry: "./src/js/main.ts",
   output: {
     path: path.resolve(__dirname, "dist"),

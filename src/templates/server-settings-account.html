@@ -1,0 +1,76 @@
+<div id="{{client}}-server-account-panel" class="server-settings-panel window-vstack">
+    <h3>Account Settings</h3>
+
+    <div class="window-section">
+        <div class="window-section-title">Server Display Name</div>
+        <div class="window-section-body">
+            <div class="window-hstack">
+                <input type="text" class="server-account-name-input" placeholder="Display name">
+                <button type="button" class="window-btn window-btn-suggested server-account-name-btn">Update
+                    Name</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="window-section">
+        <div class="window-section-title">Two-Factor Authentication</div>
+        <div class="window-section-body">
+            <div class="server-2fa-disabled-state" style="display: none;">
+                <button type="button" class="window-btn window-btn-suggested server-2fa-setup-btn">Set Up 2FA</button>
+            </div>
+
+            <div class="server-2fa-pending-state window-vstack" style="display: none;">
+                <canvas class="server-2fa-qr-canvas"></canvas>
+                <p class="server-2fa-secret-text"></p>
+                <div class="window-hstack">
+                    <input type="text" class="server-2fa-confirm-input" placeholder="6-digit verification code"
+                        maxlength="6">
+                    <button type="button" class="window-btn window-btn-suggested server-2fa-confirm-btn">Confirm &amp;
+                        Enable 2FA</button>
+                </div>
+            </div>
+
+            <div class="server-2fa-enabled-state window-vstack" style="display: none;">
+                <p>2FA is <strong>ENABLED</strong></p>
+                <div class="window-hstack">
+                    <input type="password" class="server-2fa-disable-pass" placeholder="Current password">
+                    <input type="text" class="server-2fa-disable-code" placeholder="6-digit TOTP code" maxlength="6">
+                    <button type="button" class="window-btn window-btn-destructive server-2fa-disable-btn">Disable
+                        2FA</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="window-section">
+        <div class="window-section-title">Trusted Devices</div>
+        <div class="window-section-body">
+            <div class="server-devices-list window-vstack"></div>
+        </div>
+    </div>
+
+    <div class="window-section">
+        <div class="window-section-title">Change Password</div>
+        <div class="window-section-body">
+            <div class="window-hstack">
+                <input type="password" class="server-pw-old" placeholder="Current password">
+                <input type="password" class="server-pw-new" placeholder="New password">
+                <input type="text" class="server-pw-code" placeholder="6-digit TOTP code (if 2FA enabled)"
+                    maxlength="6">
+                <button type="button" class="window-btn window-btn-suggested server-pw-btn">Update Password</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="window-section">
+        <div class="window-section-title">Delete Account</div>
+        <div class="window-section-body">
+            <div class="window-hstack">
+                <input type="password" class="server-del-pass" placeholder="Current password">
+                <input type="text" class="server-del-code" placeholder="6-digit TOTP code (if 2FA enabled)"
+                    maxlength="6">
+                <button type="button" class="window-btn window-btn-destructive server-del-btn">Delete Account</button>
+            </div>
+        </div>
+    </div>
+</div>
