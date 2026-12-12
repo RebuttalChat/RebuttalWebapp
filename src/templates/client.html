@@ -72,12 +72,20 @@
         </form>
     </div>
     <div id="{{client}}-core-view" class="client-core-view">
-        <div id="{{client}}-room-list" class="room-list">
-            <div id="{{client}}-room-add" class="room-add"><img src="img/{{theme}}/plus.svg" data-src="plus.svg">
-                <div>Create
-                    room</div>
+        <div id="{{client}}-drawer-backdrop" class="drawer-backdrop"></div>
+
+        <div id="{{client}}-room-drawer" class="pane-drawer pane-drawer-left">
+            <div id="{{client}}-room-list" class="room-list">
+                <div id="{{client}}-room-add" class="room-add"><img src="img/{{theme}}/plus.svg" data-src="plus.svg">
+                    <div>Create room</div>
+                </div>
             </div>
+            <button type="button" id="{{client}}-room-drawer-toggle" class="pane-drawer-tab pane-drawer-tab-left"
+                aria-label="Toggle rooms panel" title="Rooms">
+                <span class="pane-drawer-arrow"></span>
+            </button>
         </div>
+
         <div id="{{client}}-mid-view" class="mid-view">
             <div id="{{client}}-voice-view" class="voice-view">
             </div>
@@ -101,10 +109,18 @@
             </form>
             <div id="{{client}}-autocomplete" class="autocomplete"></div>
         </div>
-        <div id="{{client}}-user-list" class="user-list">
-            <div id="{{client}}-user-add" class="user-add"><img src="img/{{theme}}/plus.svg" data-src="plus.svg">
-                <div>Create user invite</div>
+
+        <div id="{{client}}-user-drawer" class="pane-drawer pane-drawer-right">
+            <button type="button" id="{{client}}-user-drawer-toggle" class="pane-drawer-tab pane-drawer-tab-right"
+                aria-label="Toggle users panel" title="Users">
+                <span class="pane-drawer-arrow"></span>
+            </button>
+            <div id="{{client}}-user-list" class="user-list">
+                <div id="{{client}}-user-add" class="user-add"><img src="img/{{theme}}/plus.svg" data-src="plus.svg">
+                    <div>Create user invite</div>
+                </div>
             </div>
         </div>
     </div>
+
 </div>

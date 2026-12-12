@@ -262,6 +262,12 @@ export interface ClientHTML {
     add_user_name: HTMLInputElement,
     add_user_group: HTMLSelectElement,
     add_user_email: HTMLInputElement,
+
+    room_drawer: HTMLDivElement,
+    user_drawer: HTMLDivElement,
+    room_drawer_toggle: HTMLButtonElement,
+    user_drawer_toggle: HTMLButtonElement,
+    drawer_backdrop: HTMLDivElement,
 }
 
 export interface AppHTML {
@@ -528,4 +534,8 @@ export type RebuttalClientInternal = RebuttalClient & {
     send_message: () => void,
     update_connection_overlay(user: UserUUID, pc?: RTCPeerConnection),
     populate_voice_lobby(room: v1_shared_room): void,
+    is_portrait_aspect(): boolean,
+    close_drawers(): void,
+    toggle_room_drawer(): void,
+    toggle_user_drawer(): void,
 };

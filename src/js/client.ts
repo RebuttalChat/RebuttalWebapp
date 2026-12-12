@@ -159,6 +159,11 @@ export function create_client(connection_id: ConnUUID, app: RebuttalApp, hostnam
     const add_user_email = <HTMLInputElement>document.getElementById(connection_id + '-create-user-email');
 
     const voice_view = <HTMLDivElement>document.getElementById(connection_id + "-voice-view");
+    const room_drawer = <HTMLDivElement>document.getElementById(connection_id + "-room-drawer");
+    const user_drawer = <HTMLDivElement>document.getElementById(connection_id + "-user-drawer");
+    const room_drawer_toggle = <HTMLButtonElement>document.getElementById(connection_id + "-room-drawer-toggle");
+    const user_drawer_toggle = <HTMLButtonElement>document.getElementById(connection_id + "-user-drawer-toggle");
+    const drawer_backdrop = <HTMLDivElement>document.getElementById(connection_id + "-drawer-backdrop");
 
     const rebuttal: RebuttalClientInternal = {
         app,
@@ -272,6 +277,11 @@ export function create_client(connection_id: ConnUUID, app: RebuttalApp, hostnam
             add_user_name,
             add_user_email,
             add_user_group,
+            room_drawer,
+            user_drawer,
+            room_drawer_toggle,
+            user_drawer_toggle,
+            drawer_backdrop,
         },
         show_sign_up() {
             this.hide_popups();
@@ -525,6 +535,9 @@ export function create_client(connection_id: ConnUUID, app: RebuttalApp, hostnam
         set_current_view(roomid: RoomUUID): void {
             const room = this.get_room(roomid);
             if (room != null) {
+                if (this.is_portrait_aspect()) {
+                    this.close_drawers();
+                }
                 this.current_view = roomid;
                 if (room.type === 'text') {
                     this.send.get_messages(roomid);
@@ -650,6 +663,38 @@ export function create_client(connection_id: ConnUUID, app: RebuttalApp, hostnam
                     reconnect_time = 60000;
                 }
             };
+        },
+        is_portrait_aspect(): boolean {
+            return window.matchMedia("(max-aspect-ratio: 1/1)").matches;
+        },
+        close_drawers(): void {
+            this.el.room_drawer.classList.remove("open");
+            this.el.user_drawer.classList.remove("open");
+            this.el.drawer_backdrop.classList.remove("visible");
+        },
+        toggle_room_drawer(): void {
+            if (this.is_portrait_aspect()) {
+                const will_open = !this.el.room_drawer.classList.contains("open");
+                this.close_drawers();
+                if (will_open) {
+                    this.el.room_drawer.classList.add("open");
+                    this.el.drawer_backdrop.classList.add("visible");
+                }
+            } else {
+                this.el.room_drawer.classList.toggle("collapsed");
+            }
+        },
+        toggle_user_drawer(): void {
+            if (this.is_portrait_aspect()) {
+                const will_open = !this.el.user_drawer.classList.contains("open");
+                this.close_drawers();
+                if (will_open) {
+                    this.el.user_drawer.classList.add("open");
+                    this.el.drawer_backdrop.classList.add("visible");
+                }
+            } else {
+                this.el.user_drawer.classList.toggle("collapsed");
+            }
         },
         populate_streams_in_voice_room: function (): void {
             throw new Error('Function not implemented.');
@@ -812,7 +857,7 @@ export function create_client(connection_id: ConnUUID, app: RebuttalApp, hostnam
         populate_room() {
             if (!this.current_view) {
                 // TODO A server page, or client view for this connection to server
-                this.el.core_view.replaceChildren();
+                // this.el.core_view.replaceChildren();
                 return;
             }
             const room = this.get_current_view();
@@ -1816,6 +1861,12 @@ export function create_client(connection_id: ConnUUID, app: RebuttalApp, hostnam
         },
         init() {
             rebuttal.window_mgr = create_window_manager(this);
+            this.el.room_drawer_toggle.onclick = () => { this.toggle_room_drawer(); };
+            this.el.user_drawer_toggle.onclick = () => { this.toggle_user_drawer(); };
+            this.el.drawer_backdrop.onclick = () => { this.close_drawers(); };
+            window.matchMedia("(max-aspect-ratio: 1/1)").addEventListener("change", () => {
+                this.close_drawers();
+            });
             rebuttal.el.login_go_signup.onclick = () => {
                 this.show_sign_up();
             }
