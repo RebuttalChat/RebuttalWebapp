@@ -1,10 +1,17 @@
 <div id="{{client}}-text-message-{{messageid}}" class="message">
     <span class="messagetime"></span>
     <img class="messageavatar">
-    <span class="messageusertext">
-    </span>
-    <span class="messagemessage">
-    </span>
-    <a class="messageurl"></a>
-    <img src='' class="messageimg" alt="User submitted image">
+    <span class="messageusertext"></span>
+    <div class="messagebody">
+        <div class="messagereplies" style="display: none;"></div>
+        <span class="messagemessage"></span>
+        <a class="messageurl"></a>
+        <img src='' class="messageimg" alt="User submitted image">
+    </div>
+    <div class="messageactions">
+        <button type="button" class="messageactionbtn message-react-btn" title="Add reaction">☺</button>
+        <button type="button" class="messageactionbtn message-reply-btn" title="Reply / Reference">↩</button>
+    </div>
+    <div class="messagereacts" style="display: none;"></div>
+    <div class="messageseen" style="display: none;"></div>
 </div>

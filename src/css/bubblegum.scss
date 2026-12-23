@@ -2,6 +2,12 @@
     $col2: lightcyan,
     $highlight: lightpink,
     $iconsize: 32px,
+    $text: #3a1f36,
+    $border: #d48fb0,
+    $hover: #d8f8e8,
+    $tagged: #ffd6e7,
+    $tagged-hover: #ffc2dc,
+    $input-bg: #ffffff,
 );
 
 @use "include/app";
@@ -14,110 +20,4 @@
 body {
     font-family: 'Brush Script MT', cursive;
     color: #3a1f36;
-}
-
-.serverpane {
-    background-color: #e6d8f5;
-    border-right: 1px solid #d48fb0;
-}
-
-.room-list {
-    border-right: 1px solid #d48fb0;
-}
-
-.user-list {
-    border-left: 1px solid #d48fb0;
-}
-
-.login-view,
-.signup-view,
-.add_server_room form,
-.popup-container,
-.settings,
-.server,
-.invite,
-.popupcustom,
-.window-card,
-.voice-lobby {
-    border: 2px solid #d48fb0;
-}
-
-.settingbutton,
-.serverbutton {
-    border: 2px solid #d48fb0;
-    border-radius: 12px 0 0 0;
-}
-
-.room-selector:hover,
-.user-selector:hover,
-.room-add:hover,
-.user-add:hover,
-.contextmenuitem:hover {
-    background-color: lightpink;
-}
-
-.room-selector.selected {
-    background-color: lightpink;
-    font-weight: bold;
-}
-
-.message:hover>* {
-    background-color: #d8f8e8;
-}
-
-.tab {
-    background-color: lavender;
-    border-color: #d48fb0;
-    cursor: pointer;
-}
-
-.tab.selected {
-    background-color: lightpink;
-    font-weight: bold;
-}
-
-input[type=text],
-input[type=password],
-input[type=email],
-input[type=number],
-textarea,
-select {
-    background-color: #ffffff;
-    border: 1px solid #d48fb0;
-    border-radius: 8px;
-    color: #3a1f36;
-    font-family: inherit;
-    padding: 4px 8px;
-}
-
-textarea.chatroominputtext {
-    border: none;
-    border-radius: 0;
-    background-color: lightcyan;
-}
-
-button,
-input[type=button],
-input[type=submit],
-input[type=reset],
-.window-btn,
-.voice-lobby-join,
-.watchstreambutton {
-    background-color: lavender;
-    border: 1px solid #d48fb0;
-    border-radius: 10px;
-    color: #3a1f36;
-    font-family: inherit;
-    padding: 4px 12px;
-    cursor: pointer;
-}
-
-button:hover,
-input[type=button]:hover,
-input[type=submit]:hover,
-input[type=reset]:hover,
-.window-btn:hover,
-.voice-lobby-join:hover,
-.watchstreambutton:hover {
-    background-color: lightpink;
 }

@@ -208,7 +208,7 @@
     display: flex;
     flex-direction: column;
     padding: 40px;
-    border: 0px;
+    border: 2px solid theme.$border;
     border-radius: 50px;
 }
 
@@ -219,15 +219,67 @@
 }
 
 .useronline {
-    color: theme.$highlight;
+    color: theme.$accent-text;
 }
 
 .usertalking {
-    color: theme.$highlight;
+    color: theme.$accent-text;
+}
+
+
+.room-section-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 6px 8px 4px;
+    border-bottom: 1px solid theme.$border;
+    font-size: 0.8em;
+    font-weight: bold;
+    opacity: 0.9;
+}
+
+.room-section-header~.room-section-header {
+    margin-top: 10px;
+    border-top: 1px solid theme.$border;
+}
+
+.room-section-add-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    width: calc(theme.$iconsize * 0.85);
+    height: calc(theme.$iconsize * 0.85);
+    padding: 2px;
+    border: 1px solid transparent;
+    background: transparent;
+    cursor: pointer;
+
+    img {
+        width: 100%;
+        height: 100%;
+        object-fit: contain;
+        display: block;
+        flex-shrink: 0;
+    }
+
+    &:hover {
+        border-color: theme.$border;
+        background-color: theme.$hover;
+    }
+}
+
+
+.room-selector:hover,
+.user-selector:hover,
+.room-add:hover,
+.user-add:hover {
+    background-color: theme.$hover;
 }
 
 .room-selector.selected {
-    background: #fff6;
+    background-color: theme.$highlight;
+    font-weight: bold;
 }
 
 .room-selector,
@@ -236,7 +288,6 @@
 .room-add {
     display: flex;
     flex-direction: row;
-    align-items: flex-end;
     cursor: default;
     align-items: center;
 }
@@ -254,6 +305,14 @@
     height: theme.$iconsize;
     border: 0px;
     border-radius: 12px;
+}
+
+.room-list {
+    border-right: 1px solid theme.$border;
+}
+
+.user-list {
+    border-left: 1px solid theme.$border;
 }
 
 .room-list,
@@ -276,24 +335,16 @@
 }
 
 
-.messageurl {
-    grid-column: 1 / -1;
-}
-
-.messageimg {
-    grid-column: 1 / -1;
-}
-
 .chat-scroller {
     width: 100%;
     overflow-x: hidden;
     display: grid;
     grid-template-columns: min-content theme.$iconsize min-content 5fr min-content;
-    flex-direction: column;
     justify-content: start;
     align-content: start;
-    align-items: center;
+    align-items: stretch;
 }
+
 
 .text-segment {
     display: contents;
@@ -306,11 +357,36 @@
 
 .text-view,
 .voice-view {
+    position: relative;
     flex-grow: 1;
     height: 100%;
     overflow-y: hidden;
     display: flex;
 }
+
+.scroll-bottom-btn {
+    position: absolute;
+    right: 16px;
+    bottom: 12px;
+    z-index: 4;
+    width: 34px;
+    height: 34px;
+    padding: 0;
+    border-radius: 50%;
+    border: 2px solid theme.$border;
+    background-color: theme.$col1;
+    color: theme.$border;
+    box-shadow: 0 3px 10px rgba(0, 0, 0, 0.3);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+
+    &:hover {
+        background-color: theme.$hover;
+    }
+}
+
 
 .voice-view {
     flex-grow: 1;
@@ -344,8 +420,7 @@
     margin: 0px 0px;
     width: 100%;
     height: 2rem;
-    border-top: 2px solid #394a6d;
-
+    border-top: 2px solid theme.$border;
 }
 
 .chatroominputbutton {
@@ -383,37 +458,226 @@
 }
 
 .message {
-    display: contents;
-    align-items: center;
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: subgrid;
+    align-items: start;
+    column-gap: 6px;
+    padding: 4px 6px;
 }
 
 .message>.messagetime {
     grid-column: 1;
+    align-self: start;
 }
 
 .message>.messageavatar {
     grid-column: 2;
+    align-self: start;
 }
 
 .message>.messageusertext {
     grid-column: 3;
+    align-self: start;
+    white-space: nowrap;
 }
 
-.message>.messagemessage,
-.message>.messageurl,
-.message>.messageimg {
+.message>.messagebody {
     grid-column: 4;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+    min-width: 0;
+}
+
+.message>.messageactions {
+    grid-column: 5;
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 4px;
+    align-self: center;
+    opacity: 0;
+    transition: opacity 0.15s ease;
+}
+
+.message:hover>.messageactions,
+.message:focus-within>.messageactions {
+    opacity: 1;
 }
 
 
-.message {
-    display: contents;
+.messageactionbtn {
+    padding: 2px 6px;
+    font-size: 0.9rem;
+    line-height: 1.2;
+}
+
+.message>.messagereacts {
+    grid-column: 1 / -1;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
     align-items: center;
+    gap: 4px;
+    padding: 2px 8px 4px;
+    cursor: pointer;
+}
+
+.react-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 1px 7px;
+    border-radius: 12px;
+    border: 1px solid theme.$highlight;
+    background-color: theme.$col1;
+    font-size: 0.85em;
+    user-select: none;
+}
+
+.react-pill.react-pill-mine {
+    background-color: theme.$highlight;
+    font-weight: bold;
+}
+
+
+.messageseen {
+    grid-column: 1 / -1;
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    justify-content: flex-end;
+    padding: 2px 8px 4px;
+}
+
+.seen-avatar {
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    object-fit: cover;
+    border: 1.5px solid theme.$col2;
+    background-color: theme.$col1;
+    margin-left: -6px;
+}
+
+.seen-avatar:first-child {
+    margin-left: 0;
+}
+
+.seen-more-tag {
+    margin-left: 4px;
+    padding: 0 5px;
+    border-radius: 8px;
+    background-color: theme.$col1;
+    border: 1px solid theme.$border;
+    font-size: 0.72em;
+    font-weight: bold;
+    line-height: 1.3;
+}
+
+.messagereplies {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+}
+
+.message-reply-ref {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 0.8em;
+    opacity: 0.85;
+    padding: 2px 6px;
+    border-left: 2px solid theme.$border;
+    background-color: theme.$col1;
+    border-radius: 0 4px 4px 0;
+    cursor: pointer;
+
+    &:hover {
+        opacity: 1;
+        background-color: theme.$hover;
+    }
+}
+
+@keyframes message-gentle-highlight {
+    0% {
+        background-color: transparent;
+    }
+
+    12% {
+        background-color: theme.$highlight;
+    }
+
+    45% {
+        background-color: theme.$highlight;
+    }
+
+    100% {
+        background-color: transparent;
+    }
+}
+
+.message.message-jump-highlight {
+    animation: message-gentle-highlight 5s ease-in-out forwards;
+}
+
+.reply-ref-avatar {
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    object-fit: cover;
+    flex-shrink: 0;
+}
+
+.chatroomreplyqueue {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 8px;
+    background-color: theme.$col1;
+    border-top: 1px solid theme.$highlight;
+}
+
+.reply-queue-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 2px 8px;
+    border-radius: 10px;
+    background-color: theme.$col2;
+    border: 1px solid theme.$highlight;
+    font-size: 0.85em;
+}
+
+.reply-queue-remove {
+    padding: 0 4px;
+    border: none;
+    background: transparent;
+    font-weight: bold;
+    cursor: pointer;
+}
+
+.message.message-even {
+    background-color: theme.$even-row;
+}
+
+.message:not(.tagged):hover {
+    background-color: theme.$hover;
 }
 
 .message.tagged {
-    background-color: theme.$col1;
+    background-color: theme.$tagged;
+    border-left: 3px solid theme.$border;
 }
+
+.message.tagged:hover {
+    background-color: theme.$tagged-hover;
+}
+
 
 .messageavatar {
     width: theme.$iconsize;
@@ -470,7 +734,7 @@
     position: absolute;
     bottom: 0px;
     z-index: 2;
-    border-top: 2px solid #394a6d;
+    border-top: 2px solid theme.$border;
     background-color: theme.$col2;
     width: 100%;
 }
@@ -693,9 +957,11 @@ video {
 
 .popup-container {
     background-color: theme.$col1;
+    border: 2px solid theme.$border;
     border-radius: 15px;
     padding: 15px;
 }
+
 
 .popup {
     flex-direction: column;
@@ -861,4 +1127,22 @@ canvas.blurcanvas {
 
 .voice-lobby-join:hover {
     background-color: theme.$highlight;
+}
+
+.private-room-section-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-top: 10px;
+    padding: 4px 8px;
+    border-top: 1px solid theme.$border;
+    font-size: 0.8em;
+    font-weight: bold;
+    opacity: 0.85;
+}
+
+.private-room-add-btn {
+    padding: 0 6px;
+    font-size: 1rem;
+    line-height: 1.2;
 }

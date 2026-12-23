@@ -27,6 +27,7 @@ const known_protocol_permissions = [
     'createGroup',
     'updateGroup',
     'removeGroup',
+    'createPrivateRoom',
 ];
 
 let active_render_fn: (() => void) | null = null;

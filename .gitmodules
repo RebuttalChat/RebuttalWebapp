@@ -1,4 +1,4 @@
 [submodule "protocol"]
 	path = protocol
 	url = https://github.com/RebuttalChat/RebuttalProtocol.git
-	branch = refactor
+	branch = seen-and-react-node

@@ -325,11 +325,9 @@ export function handle_message(client: RebuttalClientInternal,
         }
             return;
         case 'send_message': {
-            const { room_id, message } = packet;
-            if (Notification.permission == 'granted') {
-                if (client.user_is_me(message.user_id)) {
-                    return;
-                }
+            const { message } = packet;
+            const room_id = message.ref.room_id;
+            if (Notification.permission == 'granted' && !client.user_is_me(message.user_id)) {
                 const user = client.get_user_by_uuid(message.user_id);
                 if (user) {
                     new Notification(user.name + " : " + message.text);
@@ -395,6 +393,34 @@ export function handle_message(client: RebuttalClientInternal,
             return;
         case 'server_config': {
             client.set_server_config(packet.config);
+        }
+            return;
+        case 'message_react': {
+            client.on_message_react(packet.ref, packet.value);
+        }
+            return;
+        case 'update_seen': {
+            client.on_update_seen(packet.user_id, packet.ref);
+        }
+            return;
+        case 'message_receipt': {
+            client.on_message_receipt(packet.req_id, packet.ref);
+        }
+            return;
+        case 'upload_receipt': {
+            client.on_upload_receipt(packet.req_id, packet.upload);
+        }
+            return;
+        case 'private_room_receipt': {
+            client.on_private_room_receipt(packet.req_id, packet.room_id);
+        }
+            return;
+        case 'private_room_overview': {
+            client.on_private_room_overview(packet.rooms);
+        }
+            return;
+        case 'warning': {
+            console.warn("Server warning:", packet.reason, packet.req_id ?? "");
         }
             return;
     }

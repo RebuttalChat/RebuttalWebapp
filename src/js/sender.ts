@@ -10,10 +10,16 @@ import {
     type v1_shared_context_type,
     type v1_shared_group_change,
     type v1_shared_message_ephemeral,
-    type v1_shared_message_update
+    type v1_shared_message_reference,
+    type v1_shared_message_update,
+    type v1_shared_room_type,
 } from "rebuttal-protocol/iface/v1/shared.iface";
+
 import { type Sender, type VideoPayload } from "./types.ts";
 
+function make_req_id(): string {
+    return crypto.randomUUID();
+}
 
 export function create_sender(): Sender {
     return {
@@ -39,11 +45,33 @@ export function create_sender(): Sender {
         context_option: function (context: v1_shared_context_type, option: string, value: string) {
             this.packet({ type: 'context_option', context, option, value });
         },
-        message: function (room_id: RoomUUID, message: v1_shared_message_ephemeral) {
-            this.packet({ type: 'message', room_id, message, file_name: null, raw_file: null });
+        message: function (room_id: RoomUUID, message: v1_shared_message_ephemeral, req_id: string = make_req_id()): string {
+            this.packet({ type: 'message', room_id, message, req_id });
+            return req_id;
         },
-        message_with_upload: function (room_id: RoomUUID, message: v1_shared_message_ephemeral, file_name: string, raw_file: string) {
-            this.packet({ type: 'message', room_id, message, file_name, raw_file });
+        message_react: function (ref: v1_shared_message_reference, reaction: string) {
+            this.packet({ type: 'message_react', ref, reaction });
+        },
+        seen: function (ref: v1_shared_message_reference) {
+            this.packet({ type: 'seen', ref });
+        },
+        public_seen: function (value: boolean) {
+            this.packet({ type: 'public_seen', value });
+        },
+        create_private_room: function (
+            room_type: v1_shared_room_type,
+            members: UserUUID[],
+            room_name?: string,
+            req_id: string = make_req_id(),
+        ): string {
+            this.packet({ type: 'create_private_room', room_type, room_name, members, req_id });
+            return req_id;
+        },
+        invite_private_room: function (room_id: RoomUUID, user_ids: UserUUID[]) {
+            this.packet({ type: 'invite_private_room', room_id, user_ids });
+        },
+        leave_private_room: function (room_id: RoomUUID, user_id: UserUUID) {
+            this.packet({ type: 'leave_private_room', room_id, user_id });
         },
         get_messages: function (room_id: RoomUUID, segment?: number) {
             this.packet({ type: 'get_messages', room_id, segment });
@@ -63,14 +91,14 @@ export function create_sender(): Sender {
         signup(sign_up: string, user_name: string, email: string, password: string, conn_id: ConnUUID, device: v0_shared_device) {
             this.packet({ type: 'signup', sign_up, user_name, email, password, conn_id, device });
         },
-        remove_message(room_id: RoomUUID, message_id: number) {
-            this.packet({ type: 'remove_message', room_id, message_id });
+        remove_message(room_id: RoomUUID, idx: number) {
+            this.packet({ type: 'remove_message', ref: { room_id, idx } });
         },
         window_input(window_id: string, input_id: string, value: string, all_inputs: { [key: string]: string }) {
             this.packet({ type: 'window_input', window_id, input_id, value, all_inputs });
         },
-        update_room: function (room_id: RoomUUID, room_name: string) {
-            this.packet({ type: 'update_room', room_id, room_name });
+        update_room: function (room_id: RoomUUID, room_name: string, position: number) {
+            this.packet({ type: 'update_room', room_id, room_name, position });
         },
         remove_room: function (room_id: RoomUUID) {
             this.packet({ type: 'remove_room', room_id });
@@ -114,8 +142,9 @@ export function create_sender(): Sender {
         delete_account: function (password: string, code?: string) {
             this.packet({ type: 'delete_account', password, code });
         },
-        upload: function (file_name: string, raw_file: string) {
-            this.packet({ type: 'upload', file_name, raw_file });
+        upload: function (file_name: string, raw_file: string, req_id: string = make_req_id()): string {
+            this.packet({ type: 'upload', file_name, raw_file, req_id });
+            return req_id;
         },
         list_uploads: function (user_id?: UserUUID) {
             this.packet({ type: 'list_uploads', user_id });

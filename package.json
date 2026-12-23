@@ -45,7 +45,7 @@
   },
   "scripts": {
     "build-protocol-iface": "node build-protocol.js",
-    "build": "yarn run build-protocol-iface && sass src:dist && yarn run webpack && yarn run build-theme-list",
+    "build": "sass src:dist && yarn run webpack && yarn run build-theme-list",
     "build-zip": "yarn run build && cd dist/ && tar -czf ../webapp.tar.gz * && cd -",
     "build-theme-list": "./rebuild-theme-list.sh",
     "test": "yarn run build-protocol-iface &&  jest",
@@ -59,7 +59,7 @@
     "@tensorflow/tfjs-converter": "^4.22.0",
     "@tensorflow/tfjs-core": "^4.22.0",
     "qrcode": "^1.5.4",
-    "ts-interface-checker": "^1.0.2",
+    "unicode-emoji-json": "^0.9.0",
     "url": "^0.11.4"
   }
 }
