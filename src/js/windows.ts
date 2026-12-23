@@ -1,11 +1,16 @@
 import * as QRCode from 'qrcode';
 import {
+    UserUUID,
+    v1_shared_room,
+    v1_shared_room_type,
+    v1_shared_user,
+    type v1_reacts,
     type v1_shared_custom_window,
     type v1_shared_ui_button,
     type v1_shared_ui_node,
 } from 'rebuttal-protocol/iface/v1/shared.iface';
 import { type RebuttalClientInternal } from './types';
-
+import emoji_groups from 'unicode-emoji-json/data-by-group.json';
 import template_overlay from '../templates/window-overlay.html';
 import template_selector from '../templates/window-selector.html';
 import template_edit_message from '../templates/local-window-edit-message.html';
@@ -14,7 +19,18 @@ import template_invite from '../templates/local-window-invite.html';
 import template_rename_room from '../templates/local-window-rename-room.html';
 import template_user_group from '../templates/local-window-user-group.html';
 import template_confirm from '../templates/local-window-confirm.html';
-
+const group_icons: { [slug: string]: string } = {
+    smileys_emotion: '😀',
+    people_body: '👋',
+    animals_nature: '🌿',
+    food_drink: '🍕',
+    travel_places: '🚀',
+    activities: '⚽',
+    objects: '💡',
+    symbols: '❤️',
+    flags: '🏁',
+};
+const skin_tones = ['\u{1F3FB}', '\u{1F3FC}', '\u{1F3FD}', '\u{1F3FE}', '\u{1F3FF}'];
 interface CustomWindowEntry {
     window: v1_shared_custom_window;
     auto_focus: boolean;
@@ -64,6 +80,24 @@ export interface WindowManager {
         confirm_label: string,
         on_confirm: (checked: boolean) => void,
         checkbox_label?: string,
+    ): void;
+    open_emoji_picker(
+        current_react: string | undefined,
+        on_select: (emoji: string) => void,
+    ): void;
+    open_reactions_overview(reacts: v1_reacts): void;
+    open_reactions_overview(reacts: v1_reacts): void;
+    open_create_private_room(
+        users: v1_shared_user[],
+        self_id: UserUUID | undefined,
+        on_create: (room_type: v1_shared_room_type, members: UserUUID[], room_name?: string) => void,
+    ): void;
+    open_manage_private_room(
+        room: v1_shared_room,
+        users: v1_shared_user[],
+        self_id: UserUUID | undefined,
+        on_invite: (user_ids: UserUUID[]) => void,
+        on_remove: (user_id: UserUUID) => void,
     ): void;
 
 }
@@ -156,7 +190,22 @@ export function create_window_manager(
             client.el.room_list.appendChild(sidebar_list_el);
         }
 
-        const valid_ids = new Set(order.map((w) => `${client.connection_id}-plugin-window-${w}-selector`));
+        const header_id = `${client.connection_id}-plugin-window-header`;
+        let header = document.getElementById(header_id);
+        if (!header) {
+            header = document.createElement('div');
+            header.id = header_id;
+            header.className = 'room-section-header';
+            const title = document.createElement('span');
+            title.textContent = 'Windows';
+            header.appendChild(title);
+            sidebar_list_el.prepend(header);
+        }
+
+        const valid_ids = new Set([
+            header_id,
+            ...order.map((w) => `${client.connection_id}-plugin-window-${w}-selector`),
+        ]);
         for (const child of [...sidebar_list_el.children]) {
             if (!valid_ids.has(child.id)) {
                 child.remove();
@@ -563,47 +612,281 @@ export function create_window_manager(
             ],
         });
     }
-    function open_confirm(
-        title: string,
-        prompt: string,
-        confirm_label: string,
-        on_confirm: (checked: boolean) => void,
-        checkbox_label?: string,
-    ): void {
-        const body = client.reconstitute(template_confirm, {
-            client: client.connection_id,
-        });
-        const text = body.querySelector<HTMLElement>('.window-text');
-        if (text) {
-            text.textContent = prompt;
-        }
 
-        const check_row = body.querySelector<HTMLElement>('.window-confirm-check-row');
-        const check_label = body.querySelector<HTMLElement>('.window-confirm-check-label');
-        const checkbox = body.querySelector<HTMLInputElement>('input[type="checkbox"]');
-        if (checkbox_label && check_row && check_label) {
-            check_label.textContent = checkbox_label;
-            check_row.style.display = '';
+    function get_skin_variants(base_emoji: string): string[] {
+        const parts = base_emoji.split('\u200D');
+        const first = [...parts[0]].filter((ch) => ch !== '\uFE0F');
+        if (first.length === 0) return [base_emoji];
+        const head = first[0];
+        const rest = first.slice(1).join('');
+        const tail = parts.length > 1 ? '\u200D' + parts.slice(1).join('\u200D') : '';
+        return [
+            base_emoji,
+            ...skin_tones.map((tone) => `${head}${tone}${rest}${tail}`),
+        ];
+    }
+
+    function open_emoji_picker(
+        current_react: string | undefined,
+        on_select: (emoji: string) => void,
+    ): void {
+        const body = document.createElement('div');
+        body.className = 'window-vstack';
+
+        const search_input = document.createElement('input');
+        search_input.type = 'text';
+        search_input.placeholder = 'Search all emojis...';
+
+        const tabs_bar = document.createElement('div');
+        tabs_bar.className = 'emoji-picker-tabs';
+
+        const category_label = document.createElement('div');
+        category_label.className = 'window-text window-text-caption';
+
+        const grid = document.createElement('div');
+        grid.className = 'emoji-picker-grid';
+
+        const tab_buttons: HTMLButtonElement[] = [];
+        let active_group_index = 0;
+
+        let active_variant_popover: HTMLElement | null = null;
+        const close_variant_popover = () => {
+            if (active_variant_popover) {
+                active_variant_popover.remove();
+                active_variant_popover = null;
+            }
+        };
+
+        const open_variant_popover = (anchor: HTMLElement, variants: string[]) => {
+            close_variant_popover();
+            const popover = document.createElement('div');
+            popover.className = 'emoji-variant-popover';
+
+            for (const variant of variants) {
+                const vbtn = document.createElement('button');
+                vbtn.type = 'button';
+                vbtn.className = 'window-btn emoji-picker-btn';
+                if (current_react === variant) {
+                    vbtn.classList.add('window-btn-suggested');
+                }
+                vbtn.textContent = variant;
+                vbtn.onclick = (e: MouseEvent) => {
+                    e.stopPropagation();
+                    close_variant_popover();
+                    on_select(current_react === variant ? '' : variant);
+                    hide_overlay();
+                };
+                popover.appendChild(vbtn);
+            }
+
+            body.style.position = 'relative';
+            body.appendChild(popover);
+
+            const body_rect = body.getBoundingClientRect();
+            const btn_rect = anchor.getBoundingClientRect();
+            const pop_rect = popover.getBoundingClientRect();
+
+            const left = Math.max(
+                4,
+                Math.min(
+                    btn_rect.left - body_rect.left,
+                    body_rect.width - pop_rect.width - 4,
+                ),
+            );
+            const top = Math.max(
+                4,
+                btn_rect.top - body_rect.top - pop_rect.height - 4,
+            );
+            popover.style.left = `${left}px`;
+            popover.style.top = `${top}px`;
+            active_variant_popover = popover;
+        };
+
+        body.addEventListener('click', () => close_variant_popover());
+        grid.addEventListener('scroll', () => close_variant_popover());
+
+        const render_emojis = (
+            items: { emoji: string; name: string; skin_tone_support?: boolean }[],
+            heading: string,
+        ) => {
+            close_variant_popover();
+            category_label.textContent = heading;
+            grid.replaceChildren();
+            for (const item of items) {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = 'window-btn emoji-picker-btn';
+                btn.title = item.name;
+                if (current_react === item.emoji) {
+                    btn.classList.add('window-btn-suggested');
+                }
+                btn.textContent = item.emoji;
+
+                let long_press_timer: number | null = null;
+                let long_press_triggered = false;
+
+                if (item.skin_tone_support) {
+                    btn.classList.add('has-variants');
+                    const variants = get_skin_variants(item.emoji);
+
+                    btn.oncontextmenu = (e: MouseEvent) => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        open_variant_popover(btn, variants);
+                    };
+
+                    btn.onpointerdown = (e: PointerEvent) => {
+                        if (e.button !== 0) return;
+                        long_press_triggered = false;
+                        long_press_timer = window.setTimeout(() => {
+                            long_press_triggered = true;
+                            open_variant_popover(btn, variants);
+                        }, 420);
+                    };
+
+                    const clear_press = () => {
+                        if (long_press_timer !== null) {
+                            clearTimeout(long_press_timer);
+                            long_press_timer = null;
+                        }
+                    };
+                    btn.onpointerup = clear_press;
+                    btn.onpointerleave = clear_press;
+                    btn.onpointercancel = clear_press;
+                }
+
+                btn.onclick = (e: MouseEvent) => {
+                    if (long_press_triggered) {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        long_press_triggered = false;
+                        return;
+                    }
+                    close_variant_popover();
+                    on_select(current_react === item.emoji ? '' : item.emoji);
+                    hide_overlay();
+                };
+                grid.appendChild(btn);
+            }
+            grid.scrollTop = 0;
+        };
+
+        const render_block = (index: number) => {
+            active_group_index = index;
+            const group = emoji_groups[index];
+            tab_buttons.forEach((btn, i) => {
+                btn.classList.toggle('window-btn-suggested', i === index && search_input.value.trim() === '');
+            });
+            render_emojis(group.emojis, group.name);
+        };
+
+        emoji_groups.forEach((group, index) => {
+            const tab = document.createElement('button');
+            tab.type = 'button';
+            tab.className = 'window-btn emoji-picker-tab';
+            tab.title = group.name;
+            tab.textContent = group_icons[group.slug] ?? group.emojis[0]?.emoji ?? '😀';
+            tab.onclick = () => {
+                search_input.value = '';
+                render_block(index);
+            };
+            tab_buttons.push(tab);
+            tabs_bar.appendChild(tab);
+        });
+
+        search_input.oninput = () => {
+            const q = search_input.value.trim().toLowerCase();
+            if (!q) {
+                render_block(active_group_index);
+                return;
+            }
+            tab_buttons.forEach((btn) => btn.classList.remove('window-btn-suggested'));
+            const matches = emoji_groups
+                .flatMap((g) => g.emojis)
+                .filter((e) => e.name.toLowerCase().includes(q));
+            render_emojis(matches, `Search results (${matches.length})`);
+        };
+
+        render_block(0);
+        body.append(search_input, tabs_bar, category_label, grid);
+
+        const actions: LocalWindowAction[] = [
+            {
+                label: 'Cancel',
+                style: 'default',
+                closeWindow: true,
+                on_click: () => { },
+            },
+        ];
+        if (current_react) {
+            actions.unshift({
+                label: `Remove (${current_react})`,
+                style: 'destructive',
+                closeWindow: true,
+                on_click: () => on_select(''),
+            });
         }
 
         present_local({
-            title,
-            width: checkbox_label ? 420 : 400,
+            title: 'Add Reaction',
+            width: 400,
+            body,
+            actions,
+        });
+    }
+
+    function open_reactions_overview(reacts: v1_reacts): void {
+        const body = document.createElement('div');
+        body.className = 'window-vstack';
+
+        const entries = Object.entries(reacts).filter(([, emoji]) => Boolean(emoji));
+        if (entries.length === 0) {
+            const empty = document.createElement('div');
+            empty.className = 'window-text window-text-caption';
+            empty.textContent = 'No reactions yet.';
+            body.appendChild(empty);
+        } else {
+            const theme = client.get_app().get_settings().get_theme();
+            for (const [user_id, emoji] of entries) {
+                const user = client.get_user_by_uuid(user_id);
+                const row = document.createElement('div');
+                row.className = 'window-row-between';
+
+                const user_info = document.createElement('div');
+                user_info.className = 'window-hstack';
+
+                const avatar = document.createElement('img');
+                avatar.className = 'plugin-window-icon';
+                avatar.style.borderRadius = '50%';
+                avatar.src = user?.avatar
+                    ? user.avatar
+                    : `img/${theme}/avatar.svg`;
+
+                const name = document.createElement('span');
+                name.className = 'window-text';
+                name.textContent = user ? user.name : '[deleted user]';
+
+                const react_badge = document.createElement('span');
+                react_badge.className = 'window-text';
+                react_badge.style.fontSize = '1.2em';
+                react_badge.textContent = emoji;
+
+                user_info.append(avatar, name);
+                row.append(user_info, react_badge);
+                body.appendChild(row);
+            }
+        }
+
+        present_local({
+            title: `Reactions (${entries.length})`,
+            width: 380,
             body,
             actions: [
                 {
-                    label: 'Cancel',
+                    label: 'Close',
                     style: 'default',
                     closeWindow: true,
                     on_click: () => { },
-                },
-                {
-                    label: confirm_label,
-                    style: 'destructive',
-                    closeWindow: true,
-                    on_click: () => {
-                        on_confirm(checkbox?.checked ?? false);
-                    },
                 },
             ],
         });
@@ -887,6 +1170,296 @@ export function create_window_manager(
             focus_window(wid);
         }
     }
+    function open_confirm(
+        title: string,
+        prompt: string,
+        confirm_label: string,
+        on_confirm: (checked: boolean) => void,
+        checkbox_label?: string,
+    ): void {
+        const body = client.reconstitute(template_confirm, {
+            client: client.connection_id,
+        });
+        const prompt_el = body.querySelector('.window-text');
+        if (prompt_el) {
+            prompt_el.textContent = prompt;
+        }
+        const checkbox = body.querySelector<HTMLInputElement>('input[type="checkbox"]');
+        const checkbox_span = body.querySelector<HTMLElement>('label span');
+        if (checkbox && checkbox_label) {
+            if (checkbox_span) {
+                checkbox_span.textContent = checkbox_label;
+            }
+        } else if (checkbox) {
+            const label_el = checkbox.closest('label');
+            if (label_el) {
+                label_el.style.display = 'none';
+            }
+        }
+
+        present_local({
+            title,
+            width: 420,
+            body,
+            actions: [
+                {
+                    label: 'Cancel',
+                    style: 'default',
+                    closeWindow: true,
+                    on_click: () => { },
+                },
+                {
+                    label: confirm_label,
+                    style: 'destructive',
+                    closeWindow: true,
+                    on_click: () => {
+                        on_confirm(Boolean(checkbox?.checked));
+                    },
+                },
+            ],
+        });
+    }
+
+    function open_create_private_room(
+        users: v1_shared_user[],
+        self_id: UserUUID | undefined,
+        on_create: (room_type: v1_shared_room_type, members: UserUUID[], room_name?: string) => void,
+    ): void {
+        const body = document.createElement('div');
+        body.className = 'window-vstack';
+
+        const type_field = document.createElement('div');
+        type_field.className = 'window-field';
+        const type_label = document.createElement('label');
+        type_label.className = 'window-label';
+        type_label.textContent = 'Room type';
+        const type_select = document.createElement('select');
+        const opt_text = document.createElement('option');
+        opt_text.value = 'text';
+        opt_text.textContent = 'Text';
+        const opt_voice = document.createElement('option');
+        opt_voice.value = 'voice';
+        opt_voice.textContent = 'Voice';
+        type_select.append(opt_text, opt_voice);
+        type_field.append(type_label, type_select);
+
+        const name_field = document.createElement('div');
+        name_field.className = 'window-field';
+        const name_label = document.createElement('label');
+        name_label.className = 'window-label';
+        name_label.textContent = 'Room name (optional — leave blank for DM)';
+        const name_input = document.createElement('input');
+        name_input.type = 'text';
+        name_input.placeholder = 'Optional custom title';
+        name_field.append(name_label, name_input);
+
+        const members_field = document.createElement('div');
+        members_field.className = 'window-field';
+        const members_label = document.createElement('label');
+        members_label.className = 'window-label';
+        members_label.textContent = 'Select participants';
+
+        const members_list = document.createElement('div');
+        members_list.className = 'window-section-body';
+        members_list.style.maxHeight = '180px';
+        members_list.style.overflowY = 'auto';
+
+        const selected = new Set<UserUUID>();
+        const other_users = users.filter((u) => u.id !== self_id && !u.hidden);
+
+        if (other_users.length === 0) {
+            const empty = document.createElement('div');
+            empty.className = 'window-text window-text-caption';
+            empty.textContent = 'No other users available.';
+            members_list.appendChild(empty);
+        } else {
+            for (const user of other_users) {
+                const row = document.createElement('label');
+                row.className = 'window-hstack';
+                row.style.cursor = 'pointer';
+
+                const cb = document.createElement('input');
+                cb.type = 'checkbox';
+                cb.onchange = () => {
+                    if (cb.checked) {
+                        selected.add(user.id);
+                    } else {
+                        selected.delete(user.id);
+                    }
+                };
+
+                const name = document.createElement('span');
+                name.className = 'window-text';
+                name.textContent = user.name;
+
+                row.append(cb, name);
+                members_list.appendChild(row);
+            }
+        }
+        members_field.append(members_label, members_list);
+        body.append(type_field, name_field, members_field);
+
+        const commit = () => {
+            if (selected.size === 0) return;
+            const room_type: v1_shared_room_type = type_select.value === 'voice' ? 'voice' : 'text';
+            const trimmed_name = name_input.value.trim();
+            on_create(
+                room_type,
+                [...selected],
+                trimmed_name.length > 0 ? trimmed_name : undefined,
+            );
+            hide_overlay();
+        };
+
+        present_local({
+            title: 'Create Private Room',
+            width: 420,
+            body,
+            actions: [
+                {
+                    label: 'Cancel',
+                    style: 'default',
+                    closeWindow: true,
+                    on_click: () => { },
+                },
+                {
+                    label: 'Create',
+                    style: 'suggested',
+                    closeWindow: false,
+                    on_click: commit,
+                },
+            ],
+        });
+    }
+
+    function open_manage_private_room(
+        room: v1_shared_room,
+        users: v1_shared_user[],
+        self_id: UserUUID | undefined,
+        on_invite: (user_ids: UserUUID[]) => void,
+        on_remove: (user_id: UserUUID) => void,
+    ): void {
+        const body = document.createElement('div');
+        body.className = 'window-vstack';
+
+        const is_owner = Boolean(self_id && room.owner === self_id);
+        const member_set = new Set(room.members);
+
+        const current_section = document.createElement('div');
+        current_section.className = 'window-section';
+        const current_title = document.createElement('div');
+        current_title.className = 'window-section-title';
+        current_title.textContent = `Members (${room.members.length})`;
+        const current_box = document.createElement('div');
+        current_box.className = 'window-section-body';
+
+        for (const member_id of room.members) {
+            const u = users.find((user) => user.id === member_id);
+            const row = document.createElement('div');
+            row.className = 'window-row-between';
+
+            const label = document.createElement('span');
+            label.className = 'window-text';
+            const suffix = member_id === room.owner ? ' (Owner)' : (member_id === self_id ? ' (You)' : '');
+            label.textContent = `${u ? u.name : '[deleted user]'}${suffix}`;
+            row.appendChild(label);
+
+            if (is_owner && member_id !== self_id) {
+                const kick_btn = document.createElement('button');
+                kick_btn.type = 'button';
+                kick_btn.className = 'window-btn window-btn-destructive';
+                kick_btn.textContent = 'Remove';
+                kick_btn.onclick = () => {
+                    on_remove(member_id);
+                    hide_overlay();
+                };
+                row.appendChild(kick_btn);
+            }
+            current_box.appendChild(row);
+        }
+        current_section.append(current_title, current_box);
+        body.appendChild(current_section);
+
+        const candidates = users.filter((u) => !member_set.has(u.id) && !u.hidden);
+        const to_invite = new Set<UserUUID>();
+
+        if (candidates.length > 0) {
+            const invite_section = document.createElement('div');
+            invite_section.className = 'window-section';
+            const invite_title = document.createElement('div');
+            invite_title.className = 'window-section-title';
+            invite_title.textContent = 'Add Members';
+            const invite_box = document.createElement('div');
+            invite_box.className = 'window-section-body';
+            invite_box.style.maxHeight = '140px';
+            invite_box.style.overflowY = 'auto';
+
+            for (const cand of candidates) {
+                const row = document.createElement('label');
+                row.className = 'window-hstack';
+                row.style.cursor = 'pointer';
+
+                const cb = document.createElement('input');
+                cb.type = 'checkbox';
+                cb.onchange = () => {
+                    if (cb.checked) {
+                        to_invite.add(cand.id);
+                    } else {
+                        to_invite.delete(cand.id);
+                    }
+                };
+
+                const name = document.createElement('span');
+                name.className = 'window-text';
+                name.textContent = cand.name;
+
+                row.append(cb, name);
+                invite_box.appendChild(row);
+            }
+
+            invite_section.append(invite_title, invite_box);
+            body.appendChild(invite_section);
+        }
+
+        const actions: LocalWindowAction[] = [
+            {
+                label: 'Close',
+                style: 'default',
+                closeWindow: true,
+                on_click: () => { },
+            },
+        ];
+
+        if (self_id && member_set.has(self_id)) {
+            actions.unshift({
+                label: 'Leave Room',
+                style: 'destructive',
+                closeWindow: true,
+                on_click: () => on_remove(self_id),
+            });
+        }
+
+        if (candidates.length > 0) {
+            actions.push({
+                label: 'Invite Selected',
+                style: 'suggested',
+                closeWindow: false,
+                on_click: () => {
+                    if (to_invite.size === 0) return;
+                    on_invite([...to_invite]);
+                    hide_overlay();
+                },
+            });
+        }
+
+        present_local({
+            title: 'Private Room Members',
+            width: 440,
+            body,
+            actions,
+        });
+    }
+
     return {
         present,
         present_local,
@@ -899,5 +1472,9 @@ export function create_window_manager(
         open_rename_room,
         open_set_user_group,
         open_confirm,
+        open_emoji_picker,
+        open_reactions_overview,
+        open_create_private_room,
+        open_manage_private_room,
     };
 }

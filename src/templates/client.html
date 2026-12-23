@@ -73,11 +73,20 @@
     </div>
     <div id="{{client}}-core-view" class="client-core-view">
         <div id="{{client}}-drawer-backdrop" class="drawer-backdrop"></div>
-
         <div id="{{client}}-room-drawer" class="pane-drawer pane-drawer-left">
             <div id="{{client}}-room-list" class="room-list">
-                <div id="{{client}}-room-add" class="room-add"><img src="img/{{theme}}/plus.svg" data-src="plus.svg">
-                    <div>Create room</div>
+                <div id="{{client}}-public-room-header" class="room-section-header">
+                    <span>Public Rooms</span>
+                    <button type="button" id="{{client}}-room-add" class="room-section-add-btn" title="Create room">
+                        <img src="img/{{theme}}/plus.svg" data-src="plus.svg" alt="Create room">
+                    </button>
+                </div>
+                <div id="{{client}}-private-room-header" class="room-section-header">
+                    <span>Private Rooms</span>
+                    <button type="button" id="{{client}}-private-room-add" class="room-section-add-btn"
+                        title="Create private room">
+                        <img src="img/{{theme}}/plus.svg" data-src="plus.svg" alt="Create private room">
+                    </button>
                 </div>
             </div>
             <button type="button" id="{{client}}-room-drawer-toggle" class="pane-drawer-tab pane-drawer-tab-left"
@@ -85,6 +94,7 @@
                 <span class="pane-drawer-arrow"></span>
             </button>
         </div>
+
 
         <div id="{{client}}-mid-view" class="mid-view">
             <div id="{{client}}-voice-view" class="voice-view">
@@ -94,7 +104,14 @@
                     <div id="{{client}}-load-more-text" class="no-messages">
                         Loading more messages...
                     </div>
-                </div>
+                </div> <button type="button" id="{{client}}-scroll-bottom-btn" class="scroll-bottom-btn"
+                    title="Follow latest messages" style="display: none;">
+                    <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
+                        <path d="M3.51,5.3 L20.49,5.3 L12,20 L5.01,7.9 L15.98,7.9 L12,14.8 L9.40,10.2 L12,10.2"
+                            fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"
+                            stroke-width="1.75" />
+                    </svg>
+                </button>
             </div>
             <div id="{{client}}-drag-and-drop-outer" class="chatroominputdraganddropouter">
                 <div id="{{client}}-drag-and-drop" class="chatroominputdraganddrop">
@@ -102,7 +119,7 @@
                     <div id="{{client}}-drag-and-drop-cancel" class="chatroominputdraganddropclose"></div>
                 </div>
             </div>
-
+            <div id="{{client}}-reply-queue" class="chatroomreplyqueue" style="display: none;"></div>
             <form id="{{client}}-text-input-form" class="chatroominput">
                 <textarea id="{{client}}-text-input" class="text-input chatroominputtext"></textarea>
                 <input type="image" alt="Send Message" src="img/{{theme}}/send.svg" value="Send">
@@ -116,10 +133,15 @@
                 <span class="pane-drawer-arrow"></span>
             </button>
             <div id="{{client}}-user-list" class="user-list">
-                <div id="{{client}}-user-add" class="user-add"><img src="img/{{theme}}/plus.svg" data-src="plus.svg">
-                    <div>Create user invite</div>
+                <div class="room-section-header">
+                    <span>Users</span>
+                    <button type="button" id="{{client}}-user-add" class="room-section-add-btn"
+                        title="Create user invite">
+                        <img src="img/{{theme}}/plus.svg" data-src="plus.svg" alt="Create user invite">
+                    </button>
                 </div>
             </div>
+
         </div>
     </div>
 

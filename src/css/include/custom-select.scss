@@ -1,65 +1,74 @@
 @use "../theme";
+
 .custom-select-wrapper {
     position: relative;
     user-select: none;
     width: 100%;
 }
+
 .custom-select {
     position: relative;
     display: flex;
     flex-direction: column;
     border-width: 0 2px 0 2px;
     border-style: solid;
-    border-color: #394a6d;
+    border-color: theme.$border;
 }
+
 .custom-select__trigger {
     position: relative;
     display: flex;
     align-items: center;
     justify-content: space-between;
 
-    color: #3b3b3b;
-    background: #ffffff;
+    color: theme.$text;
+    background: theme.$input-bg;
     cursor: pointer;
     border-width: 2px 0 2px 0;
     border-style: solid;
-    border-color: #394a6d;
-    padding:2px 4px;
+    border-color: theme.$border;
+    padding: 2px 4px;
 }
+
 .custom-options {
     position: absolute;
     display: block;
     top: 100%;
     left: 0;
     right: 0;
-    border: 2px solid #394a6d;
+    border: 2px solid theme.$border;
     border-top: 0;
-    background: #fff;
+    background: theme.$input-bg;
     transition: all 0.5s;
     opacity: 0;
     visibility: hidden;
     pointer-events: none;
     z-index: 2;
 }
+
 .custom-select.open .custom-options {
     opacity: 1;
     visibility: visible;
     pointer-events: all;
 }
+
 .custom-option {
     position: relative;
     display: block;
-    color: #3b3b3b;
+    color: theme.$text;
     cursor: pointer;
     transition: all 0.5s;
 }
+
 .custom-option:hover {
     cursor: pointer;
-    background-color: #b2b2b2;
+    background-color: theme.$hover;
 }
+
 .custom-option.selected {
-    color: #ffffff;
-    background-color: #305c91;
+    color: theme.$text;
+    background-color: theme.$highlight;
+    font-weight: bold;
 }
 
 .arrow {
@@ -67,7 +76,9 @@
     height: 15px;
     width: 15px;
 }
-.arrow::before, .arrow::after {
+
+.arrow::before,
+.arrow::after {
     content: "";
     position: absolute;
     bottom: 0px;
@@ -75,22 +86,25 @@
     height: 100%;
     transition: all 0.5s;
 }
+
 .arrow::before {
     left: -5px;
     transform: rotate(45deg);
-    background-color: #394a6d;
+    background-color: theme.$border;
 }
+
 .arrow::after {
     left: 5px;
     transform: rotate(-45deg);
-    background-color: #394a6d;
+    background-color: theme.$border;
 }
+
 .open .arrow::before {
     left: -5px;
     transform: rotate(-45deg);
 }
+
 .open .arrow::after {
     left: 5px;
     transform: rotate(45deg);
 }
-

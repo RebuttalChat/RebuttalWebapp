@@ -1,4 +1,16 @@
+@use "sass:color";
+
 $col1: green !default;
 $col2: purple !default;
 $highlight: red !default;
 $iconsize: 32px !default;
+
+$text: inherit !default;
+$border: $highlight !default;
+$hover: color.mix($highlight, $col2, 35%) !default;
+$even-row: transparent !default;
+$tagged: color.mix($highlight, $col1, 45%) !default;
+$tagged-hover: color.mix($highlight, $col1, 60%) !default;
+$accent-text: inherit !default;
+$destructive: #d93025 !default;
+$input-bg: $col2 !default;

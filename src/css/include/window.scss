@@ -20,7 +20,7 @@
     background-color: theme.$col2;
     color: inherit;
     font-family: inherit;
-    border: 2px solid theme.$highlight;
+    border: 2px solid theme.$border;
     box-shadow: 0 8px 28px rgba(0, 0, 0, 0.35);
     overflow: hidden;
 }
@@ -31,7 +31,7 @@
     gap: 8px;
     padding: 10px 14px 8px 16px;
     background-color: theme.$col1;
-    border-bottom: 1px solid theme.$highlight;
+    border-bottom: 1px solid theme.$border;
 }
 
 .window-title {
@@ -87,7 +87,7 @@
     gap: 8px;
     padding: 10px 16px 12px;
     background-color: theme.$col1;
-    border-top: 1px solid theme.$highlight;
+    border-top: 1px solid theme.$border;
 }
 
 .window-vstack {
@@ -169,8 +169,9 @@
 }
 
 .window-text-error {
-    color: #d93025;
+    color: theme.$destructive;
 }
+
 
 .window-image {
     max-width: 320px;
@@ -188,7 +189,7 @@
 .window-btn {
     padding: 6px 14px;
     border-radius: 6px;
-    border: 1px solid theme.$highlight;
+    border: 1px solid theme.$border;
     background-color: theme.$col2;
     color: inherit;
     font-family: inherit;
@@ -196,7 +197,7 @@
     font-weight: 500;
 
     &:hover {
-        background-color: theme.$highlight;
+        background-color: theme.$hover;
     }
 }
 
@@ -206,20 +207,20 @@
 }
 
 .window-btn-destructive {
-    border-color: #d93025;
-    color: #d93025;
+    border-color: theme.$destructive;
+    color: theme.$destructive;
 
     &:hover {
-        background-color: #d93025;
-        color: #ffffff;
+        background-color: theme.$destructive;
+        color: theme.$col2;
     }
 }
 
 .plugin-window-list {
-    margin-top: 8px;
-    border-top: 1px solid theme.$highlight;
-    padding-top: 6px;
+    margin-top: 10px;
+    border-top: 1px solid theme.$border;
 }
+
 
 .plugin-window-selector.unread .room-selector-text {
     font-weight: 700;
@@ -229,4 +230,73 @@
 .plugin-window-icon {
     width: theme.$iconsize;
     height: theme.$iconsize;
+}
+
+.emoji-picker-grid {
+    display: grid;
+    grid-template-columns: repeat(6, 1fr);
+    gap: 6px;
+}
+
+.emoji-picker-btn {
+    font-size: 1.25rem;
+    padding: 6px;
+    text-align: center;
+}
+
+.emoji-picker-tabs {
+    display: flex;
+    flex-direction: row;
+    gap: 4px;
+    border-bottom: 1px solid theme.$border;
+    padding-bottom: 6px;
+}
+
+.emoji-picker-tab {
+    flex: 1;
+    font-size: 1.15rem;
+    padding: 4px;
+    text-align: center;
+}
+
+.emoji-picker-grid {
+    display: grid;
+    grid-template-columns: repeat(8, 1fr);
+    gap: 4px;
+    max-height: 220px;
+    overflow-y: auto;
+    padding-right: 2px;
+}
+
+.emoji-picker-btn {
+    position: relative;
+    font-size: 1.2rem;
+    padding: 4px;
+    text-align: center;
+}
+
+.emoji-picker-btn.has-variants::after {
+    content: "";
+    position: absolute;
+    right: 2px;
+    bottom: 2px;
+    width: 0;
+    height: 0;
+    border-style: solid;
+    border-width: 0 0 6px 6px;
+    border-color: transparent transparent theme.$border transparent;
+    pointer-events: none;
+}
+
+.emoji-variant-popover {
+    position: absolute;
+    z-index: 30;
+    display: flex;
+    flex-direction: row;
+    gap: 4px;
+    padding: 4px 6px;
+    background-color: theme.$col1;
+    border: 2px solid theme.$border;
+    border-radius: 8px;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
 }

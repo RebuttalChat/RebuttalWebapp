@@ -69,13 +69,19 @@ html {
     cursor: default;
     z-index: 5;
     background-color: theme.$col2;
-    border: theme.$highlight 1px solid;
+    border: 1px solid theme.$border;
     padding: 5px;
 }
 
 .contextmenuitem {
-    border-bottom: 1px solid theme.$highlight;
+    border-bottom: 1px solid theme.$border;
+    padding: 3px 6px;
 }
+
+.contextmenuitem:hover {
+    background-color: theme.$hover;
+}
+
 
 .button {
     width: theme.$iconsize;
@@ -108,16 +114,71 @@ html {
     align-items: stretch;
 }
 
+
+
+.serverpane img {
+    width: theme.$iconsize;
+    height: theme.$iconsize;
+}
+
 .serverpane {
     width: theme.$iconsize;
     display: flex;
     flex-direction: column;
     height: 100vh;
-    background-color: #0002;
+    background-color: theme.$col1;
+    border-right: 1px solid theme.$border;
     z-index: 1;
 }
 
-.serverpane img {
-    width: theme.$iconsize;
-    height: theme.$iconsize;
+input[type=text],
+input[type=password],
+input[type=email],
+input[type=number],
+textarea,
+select {
+    background-color: theme.$input-bg;
+    border: 1px solid theme.$border;
+    color: inherit;
+    font-family: inherit;
+    padding: 4px 6px;
+}
+
+input:focus,
+textarea:focus,
+select:focus {
+    outline: none;
+    border-color: theme.$accent-text;
+}
+
+input:-webkit-autofill,
+input:-webkit-autofill:hover,
+input:-webkit-autofill:focus,
+textarea:-webkit-autofill,
+select:-webkit-autofill {
+    -webkit-box-shadow: 0 0 0 1000px theme.$input-bg inset;
+    -webkit-text-fill-color: theme.$text;
+    caret-color: theme.$text;
+    transition: background-color 5000s ease-in-out 0s;
+}
+
+
+
+button,
+input[type=button],
+input[type=submit],
+input[type=reset] {
+    background-color: theme.$col1;
+    border: 1px solid theme.$border;
+    color: inherit;
+    font-family: inherit;
+    padding: 4px 10px;
+    cursor: pointer;
+}
+
+button:hover,
+input[type=button]:hover,
+input[type=submit]:hover,
+input[type=reset]:hover {
+    background-color: theme.$hover;
 }

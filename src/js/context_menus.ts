@@ -5,7 +5,6 @@ import {
     type v1_shared_user,
 } from 'rebuttal-protocol/iface/v1/shared.iface';
 import {
-    type ContextMenu,
     type ContextMenuItem,
     FullscreenType,
     type RebuttalClientInternal,
@@ -21,29 +20,19 @@ function collect_plugin_items(
     if (type === "live_stream") {
         return list;
     }
-    const sources: { ctx: v1_shared_context_type; items: ContextMenu[] }[] = [];
-
-    if (type === 'text_room' || type === 'voice_room') {
-        sources.push({ ctx: 'room', items: client.context_menus.get('room') ?? [] });
-    }
-    const map_key = type === 'text_room' ? 'textroom' : (type === 'voice_room' ? 'voiceroom' : type);
-    sources.push({ ctx: type, items: client.context_menus.get(map_key) ?? [] });
-
-    for (const source of sources) {
-        for (const option of source.items) {
-            if (option.permission_required !== '' && !client.has_perm(option.permission_required)) {
-                continue;
-            }
-            list.push({
-                text: option.label,
-                class: '',
-                callback: () => {
-                    client.send.context_option(source.ctx, option.option, id);
-                },
-            });
+    const items = client.context_menus.get(type) ?? [];
+    for (const option of items) {
+        if (option.permission_required !== '' && !client.has_perm(option.permission_required)) {
+            continue;
         }
+        list.push({
+            text: option.label,
+            class: '',
+            callback: () => {
+                client.send.context_option(type, option.option, id);
+            },
+        });
     }
-
     return list;
 }
 
@@ -113,6 +102,24 @@ export function bind_user_context_menu(
         e.preventDefault();
         const list = collect_plugin_items(client, 'user', user.id);
 
+        if (!client.user_is_me(user.id) && client.has_perm('createPrivateRoom')) {
+            list.push({
+                text: 'Direct Message',
+                class: '',
+                callback: () => {
+                    client.open_or_create_dm(user.id, 'text');
+                },
+            });
+            list.push({
+                text: 'Private Voice Call',
+                class: '',
+                callback: () => {
+                    client.open_or_create_dm(user.id, 'voice');
+                },
+            });
+        }
+
+
         if (client.has_perm('setUserGroup')) {
             list.push({
                 text: 'Set User Group',
@@ -165,25 +172,58 @@ function append_room_admin_items(
     room: v1_shared_room,
     list: ContextMenuItem[],
 ): void {
-    if (client.has_perm('renameRoom')) {
+    const is_private = room.owner !== undefined;
+    const my_id = client.get_user_uuid() ?? undefined;
+    const is_owner = Boolean(is_private && my_id && room.owner === my_id);
+
+    if (is_private) {
+        list.push({
+            text: 'Manage Members',
+            class: '',
+            callback: () => {
+                client.window_mgr?.open_manage_private_room(
+                    room,
+                    client.user_list,
+                    my_id,
+                    (user_ids) => client.send.invite_private_room(room.id, user_ids),
+                    (user_id) => client.send.leave_private_room(room.id, user_id),
+                );
+            },
+        });
+        if (my_id && room.members.includes(my_id)) {
+            list.push({
+                text: 'Leave Private Room',
+                class: 'contextremoveroom',
+                callback: () => {
+                    client.send.leave_private_room(room.id, my_id);
+                },
+            });
+        }
+    }
+
+    if (is_owner || client.has_perm('renameRoom')) {
         list.push({
             text: 'Rename Room',
             class: '',
             callback: () => {
-                client.window_mgr?.open_rename_room(room.name, (new_name) => {
-                    client.send.update_room(room.id, new_name);
-                });
+                client.window_mgr?.open_rename_room(
+                    client.get_room_display_name(room),
+                    (new_name) => {
+                        client.send.update_room(room.id, new_name, room.position);
+                    },
+                );
             },
         });
     }
-    if (client.has_perm('removeRoom')) {
+
+    if (is_owner || client.has_perm('removeRoom')) {
         list.push({
             text: 'Delete Room',
             class: 'contextremoveroom',
             callback: () => {
                 client.window_mgr?.open_confirm(
                     'Delete Room',
-                    `Are you sure you want to delete "${room.name}"? This cannot be undone.`,
+                    `Are you sure you want to delete "${client.get_room_display_name(room)}"? This cannot be undone.`,
                     'Delete Room',
                     () => {
                         client.send.remove_room(room.id);
@@ -201,7 +241,8 @@ export function bind_textroom_context_menu(
 ): void {
     target.oncontextmenu = (e: MouseEvent) => {
         e.preventDefault();
-        const list = collect_plugin_items(client, 'text_room', room.id);
+        const ctx = room.owner !== undefined ? 'private_text_room' : 'text_room';
+        const list = collect_plugin_items(client, ctx, room.id);
         append_room_admin_items(client, room, list);
         show_if_non_empty(client, list, e);
     };
@@ -214,7 +255,8 @@ export function bind_voiceroom_context_menu(
 ): void {
     target.oncontextmenu = (e: MouseEvent) => {
         e.preventDefault();
-        const list = collect_plugin_items(client, 'voice_room', room.id);
+        const ctx = room.owner !== undefined ? 'private_voice_room' : 'voice_room';
+        const list = collect_plugin_items(client, ctx, room.id);
 
         if (room.id === client.current_voice) {
             list.push({
@@ -248,13 +290,12 @@ export function bind_message_context_menu(
 ): void {
     target.oncontextmenu = (e: MouseEvent) => {
         e.preventDefault();
-        if (message.text === '*Message Removed*' || message.idx === null) {
+        if (message.text === '*Message Removed*') {
             return;
         }
-        const msg_idx = message.idx;
-        const value_id = `${message.room_id}:${msg_idx}`;
+        const msg_idx = message.ref.idx;
+        const value_id = `${message.ref.room_id}:${msg_idx}`;
         const list = collect_plugin_items(client, 'message', value_id);
-
         if (message.user_id === client.get_user_uuid() || client.has_perm('changeMessage')) {
             list.push({
                 text: 'Edit Message',
@@ -268,7 +309,7 @@ export function bind_message_context_menu(
             list.push({
                 text: 'Delete Message',
                 callback: () => {
-                    client.send.remove_message(message.room_id, msg_idx);
+                    client.send.remove_message(message.ref.room_id, msg_idx);
                 },
                 class: 'contextremovemessage',
             });

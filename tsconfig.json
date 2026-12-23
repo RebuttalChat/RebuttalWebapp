@@ -3,11 +3,11 @@
     "target": "esnext",
     "module": "esnext",
     "lib": [
-      "es2016",
+      "es2022",
       "dom",
-      "dom.iterable",
-      "ES2021.String"
+      "dom.iterable"
     ],
+
     "resolveJsonModule": true,
     "strict": true,
     "noImplicitAny": false,
