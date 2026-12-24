@@ -103,6 +103,23 @@ function summarize_top_reacts(
         .sort((a, b) => b.count - a.count)
         .slice(0, limit);
 }
+function resolve_asset_url(hostname: URL, is_electron: boolean, asset_path: string): string {
+    if (!asset_path) return '';
+    if (/^(https?:|data:|blob:)/i.test(asset_path)) return asset_path;
+    const normalized = asset_path.startsWith('/') ? asset_path : `/${asset_path}`;
+    if (is_electron && hostname) {
+        return `https://${hostname.host}${normalized}`;
+    }
+    return normalized;
+}
+
+function format_media_duration(seconds?: number): string {
+    if (seconds === undefined || !Number.isFinite(seconds) || seconds < 0) return '';
+    const total = Math.round(seconds);
+    const mins = Math.floor(total / 60);
+    const secs = total % 60;
+    return `${mins}:${secs.toString().padStart(2, '0')}`;
+}
 
 console.log('Using TensorFlow backend: ', tf.getBackend());
 export function create_client(connection_id: ConnUUID, app: RebuttalApp, hostname: URL, credentials: ClientCredentials) {
@@ -715,6 +732,7 @@ export function create_client(connection_id: ConnUUID, app: RebuttalApp, hostnam
                 this.peer_id = null;
                 this.current_voice = null;
                 this.close_connections();
+                this.set_current_voice_room(null);
 
                 const active_tab = this.get_app().get_active_tab();
                 if (active_tab === null || active_tab === this.connection_id) {
@@ -1019,7 +1037,7 @@ export function create_client(connection_id: ConnUUID, app: RebuttalApp, hostnam
                                 const message_user_image = <HTMLImageElement>message_div.getElementsByClassName('messageavatar')[0];
                                 const message_message = <HTMLSpanElement>message_div.getElementsByClassName('messagemessage')[0];
                                 const message_url = <HTMLLinkElement>message_div.getElementsByClassName('messageurl')[0];
-                                const message_img = <HTMLImageElement>message_div.getElementsByClassName('messageimg')[0];
+                                const message_attachments = <HTMLDivElement>message_div.getElementsByClassName('messageattachments')[0];
                                 message_div.dataset.roomId = message.ref.room_id;
                                 message_div.dataset.msgIdx = String(message.ref.idx);
 
@@ -1166,7 +1184,127 @@ export function create_client(connection_id: ConnUUID, app: RebuttalApp, hostnam
                                 }
 
                                 const first_url = message.url.length > 0 ? message.url[0] : null;
-                                const first_img_attachment = message.attachment.find((a) => a.type.startsWith('image/')) ?? message.attachment[0];
+                                const is_electron = this.get_app().is_running_in_electron();
+
+                                const render_attachments = () => {
+                                    if (!message_attachments) return;
+                                    message_attachments.replaceChildren();
+                                    if (!message.attachment || message.attachment.length === 0) {
+                                        message_attachments.style.display = 'none';
+                                        return;
+                                    }
+                                    message_attachments.style.display = 'flex';
+
+                                    for (const att of message.attachment) {
+                                        const full_url = resolve_asset_url(this.hostname, is_electron, att.url);
+                                        const known_upload = this.uploads.find((u) => u.path === att.url);
+                                        const thumb_url = known_upload?.thumbnail
+                                            ? resolve_asset_url(this.hostname, is_electron, known_upload.thumbnail)
+                                            : '';
+                                        const mime = att.type || '';
+                                        const raw_name = att.url.split('/').pop()?.split('?')[0] || 'Attachment';
+                                        let label = known_upload?.file_name || raw_name;
+                                        try {
+                                            label = known_upload?.file_name || decodeURIComponent(raw_name);
+                                        } catch {
+                                            /* keep raw_name */
+                                        }
+
+                                        if (mime.startsWith('image/')) {
+                                            const img = document.createElement('img');
+                                            img.className = 'message-attachment-img';
+                                            img.src = thumb_url || full_url;
+                                            img.alt = label;
+                                            img.title = label;
+                                            img.onclick = (e: MouseEvent) => {
+                                                e.stopPropagation();
+                                                const fs_img = document.createElement('img');
+                                                fs_img.src = full_url;
+                                                fs_img.alt = label;
+                                                fs_img.style.maxWidth = '95vw';
+                                                fs_img.style.maxHeight = '95vh';
+                                                fs_img.style.objectFit = 'contain';
+                                                this.get_app().set_fullscreen_element(fs_img, {
+                                                    type: FullscreenType.IMAGE,
+                                                });
+                                            };
+                                            message_attachments.appendChild(img);
+                                        } else if (mime.startsWith('video/')) {
+                                            const card = document.createElement('div');
+                                            card.className = 'message-attachment-video';
+                                            card.title = `Play ${label}`;
+
+                                            if (thumb_url) {
+                                                const img = document.createElement('img');
+                                                img.className = 'message-attachment-video-thumb';
+                                                img.src = thumb_url;
+                                                img.alt = label;
+                                                card.appendChild(img);
+                                            } else {
+                                                const placeholder = document.createElement('div');
+                                                placeholder.className = 'message-attachment-video-placeholder';
+                                                const name_span = document.createElement('span');
+                                                name_span.className = 'message-attachment-filename';
+                                                name_span.textContent = label;
+                                                placeholder.appendChild(name_span);
+                                                card.appendChild(placeholder);
+                                            }
+
+                                            const badge = document.createElement('span');
+                                            badge.className = 'message-attachment-play-badge';
+                                            const dur = format_media_duration(known_upload?.duration);
+                                            badge.textContent = dur ? `▶ ${dur}` : '▶';
+                                            card.appendChild(badge);
+
+                                            card.onclick = (e: MouseEvent) => {
+                                                e.stopPropagation();
+                                                const fs_video = document.createElement('video');
+                                                fs_video.src = full_url;
+                                                fs_video.controls = true;
+                                                fs_video.autoplay = true;
+                                                fs_video.playsInline = true;
+                                                fs_video.style.maxWidth = '95vw';
+                                                fs_video.style.maxHeight = '95vh';
+                                                fs_video.onclick = (ev) => ev.stopPropagation();
+                                                this.get_app().set_fullscreen_element(fs_video, {
+                                                    type: FullscreenType.IMAGE,
+                                                    closed_callback: () => {
+                                                        fs_video.pause();
+                                                        fs_video.removeAttribute('src');
+                                                        fs_video.load();
+                                                    },
+                                                });
+                                            };
+                                            message_attachments.appendChild(card);
+                                        } else if (mime.startsWith('audio/')) {
+                                            const wrap = document.createElement('div');
+                                            wrap.className = 'message-attachment-audio';
+                                            wrap.onclick = (e: MouseEvent) => e.stopPropagation();
+
+                                            const meta = document.createElement('div');
+                                            meta.className = 'message-attachment-audio-meta';
+                                            const dur = format_media_duration(known_upload?.duration);
+                                            meta.textContent = dur ? `${label} (${dur})` : label;
+
+                                            const audio = document.createElement('audio');
+                                            audio.controls = true;
+                                            audio.preload = 'metadata';
+                                            audio.src = full_url;
+
+                                            wrap.append(meta, audio);
+                                            message_attachments.appendChild(wrap);
+                                        } else {
+                                            const link = document.createElement('a');
+                                            link.className = 'message-attachment-file';
+                                            link.href = full_url;
+                                            link.target = '_blank';
+                                            link.rel = 'noopener noreferrer';
+                                            link.textContent = `📎 ${label}`;
+                                            link.onclick = (e: MouseEvent) => e.stopPropagation();
+                                            message_attachments.appendChild(link);
+                                        }
+                                    }
+                                };
 
                                 if (message.type === 'webhook') {
                                     message_user_text.textContent = (message.user_name || 'Webhook') + ':';
@@ -1189,8 +1327,7 @@ export function create_client(connection_id: ConnUUID, app: RebuttalApp, hostnam
                                         message_url.style.display = 'none';
                                         message_message.onclick = null;
                                     }
-                                    message_img.style.display = 'none';
-
+                                    render_attachments();
 
                                     if (this.get_app().get_settings().get_hide_duplicate_name()) {
                                         message_user_text.style.opacity = '';
@@ -1203,7 +1340,6 @@ export function create_client(connection_id: ConnUUID, app: RebuttalApp, hostnam
                                         continue;
                                     }
                                     const user = this.get_user_by_uuid(message.user_id);
-
                                     const username = user ? user.name : '[deleted user]';
                                     const me = this.get_user_uuid();
                                     if (message.tags && me && message.tags.includes(me)) {
@@ -1221,7 +1357,6 @@ export function create_client(connection_id: ConnUUID, app: RebuttalApp, hostnam
                                         message_message.innerHTML = this.get_app().get_parser().parse(message.text).innerHTML;
                                         bind_message_context_menu(this, message_div, message);
                                     }
-
                                     if (first_url) {
                                         message_url.setAttribute('href', first_url);
                                         message_url.textContent = first_url;
@@ -1229,16 +1364,7 @@ export function create_client(connection_id: ConnUUID, app: RebuttalApp, hostnam
                                     } else {
                                         message_url.style.display = 'none';
                                     }
-                                    if (first_img_attachment) {
-                                        message_img.setAttribute('height', "150");
-                                        message_img.removeAttribute("width");
-                                        message_img.src = first_img_attachment.url;
-                                        message_img.setAttribute('alt', 'user submitted image');
-                                        message_img.style.display = "flex";
-                                    } else {
-                                        message_img.style.display = 'none';
-                                    }
-
+                                    render_attachments();
                                     if (this.get_app().get_settings().get_hide_duplicate_name()) {
                                         const hide_sender = previous_user_uuid === message.user_id;
                                         message_user_text.style.opacity = hide_sender ? "0.0" : "";
@@ -2028,7 +2154,9 @@ export function create_client(connection_id: ConnUUID, app: RebuttalApp, hostnam
             if (this.current_voice && (!room || room != this.current_voice)) {
                 this.close_connections();
             }
+            this.get_app().update_device_state();
             this.current_voice = room;
+            this.get_app().update_device_state();
         },
         popup_change_message(message) {
             this.window_mgr?.open_edit_message(message.text, (new_text) => {
@@ -2052,7 +2180,7 @@ export function create_client(connection_id: ConnUUID, app: RebuttalApp, hostnam
             let upload_url = "/upload";
             if (this.get_app().is_running_in_electron() && this.hostname) {
                 const base = new URL(this.hostname.href);
-                base.protocol = base.protocol === "wss:" ? "https:" : "http:";
+                base.protocol = "https:";
                 base.pathname = "/upload";
                 base.search = "";
                 upload_url = base.toString();
@@ -2727,7 +2855,6 @@ export function create_client(connection_id: ConnUUID, app: RebuttalApp, hostnam
                         console.warn("File upload failed:", err);
                     });
             } else {
-
                 this.send.message(
                     room_id,
                     {

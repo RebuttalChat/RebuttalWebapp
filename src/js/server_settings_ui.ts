@@ -284,7 +284,7 @@ export function init_server_settings_ui(app: RebuttalApp, server_btn: HTMLElemen
             }
             if (uploads_list) {
                 const srv_url = client.get_server_url();
-                const srv_origin = `${srv_url.protocol === 'ws:' ? 'http:' : 'https:'}//${srv_url.host}`;
+                const srv_origin = `https://${srv_url.host}`;
 
                 for (const up of client.get_uploads()) {
                     const row = document.createElement('div');
