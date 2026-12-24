@@ -1,3 +1,5 @@
+import client_template_audio_player from '../templates/client-audio-player.html';
+
 const audio_waveform_cache = new Map<string, number[]>();
 const audio_waveform_inflight = new Map<string, Promise<number[]>>();
 let shared_decode_ctx: AudioContext | null = null;
@@ -70,53 +72,25 @@ function load_audio_waveform(url: string, bar_count = 60): Promise<number[]> {
     audio_waveform_inflight.set(url, job);
     return job;
 }
-
 export function create_inline_audio_player(
     full_url: string,
-    label: string,
     known_duration?: number,
 ): HTMLElement {
-    const wrap = document.createElement('div');
-    wrap.className = 'message-attachment-audio';
+    const host = document.createElement('div');
+    host.innerHTML = client_template_audio_player;
+    const wrap = host.firstElementChild as HTMLElement;
     wrap.onclick = (e: MouseEvent) => e.stopPropagation();
 
-    const header = document.createElement('div');
-    header.className = 'message-attachment-audio-header';
+    const play_btn = wrap.querySelector<HTMLButtonElement>('.message-audio-play')!;
+    const canvas = wrap.querySelector<HTMLCanvasElement>('.message-audio-waveform')!;
+    const time_el = wrap.querySelector<HTMLSpanElement>('.message-attachment-audio-time')!;
+    const speed_btn = wrap.querySelector<HTMLButtonElement>('.message-audio-speed')!;
 
-    const title = document.createElement('span');
-    title.className = 'message-attachment-audio-meta';
-    title.textContent = label;
-    title.title = label;
-
-    const time_el = document.createElement('span');
-    time_el.className = 'message-attachment-audio-time';
     const initial_dur = format_media_duration(known_duration);
     time_el.textContent = initial_dur ? `0:00 / ${initial_dur}` : '0:00';
 
-    header.append(title, time_el);
-
-    const controls = document.createElement('div');
-    controls.className = 'message-attachment-audio-controls';
-
-    const play_btn = document.createElement('button');
-    play_btn.type = 'button';
-    play_btn.className = 'message-audio-btn message-audio-play';
-    play_btn.textContent = '▶';
-    play_btn.title = 'Play / Pause';
-
-    const canvas = document.createElement('canvas');
-    canvas.className = 'message-audio-waveform';
-    canvas.width = 240;
-    canvas.height = 32;
-    canvas.title = 'Click or drag to seek';
-
     const speeds = [1, 1.25, 1.5, 2, 0.75];
     let speed_idx = 0;
-    const speed_btn = document.createElement('button');
-    speed_btn.type = 'button';
-    speed_btn.className = 'message-audio-btn message-audio-speed';
-    speed_btn.textContent = '1×';
-    speed_btn.title = 'Playback speed';
 
     const audio = document.createElement('audio');
     audio.preload = 'metadata';
@@ -220,9 +194,6 @@ export function create_inline_audio_player(
     };
     audio.ontimeupdate = update_time;
     audio.onloadedmetadata = update_time;
-
-    controls.append(play_btn, canvas, speed_btn);
-    wrap.append(header, controls);
 
     requestAnimationFrame(draw_waveform);
     if (!audio_waveform_cache.has(full_url)) {

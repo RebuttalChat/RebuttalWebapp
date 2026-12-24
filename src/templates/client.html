@@ -121,7 +121,19 @@
             <div id="{{client}}-reply-queue" class="chatroomreplyqueue" style="display: none;"></div>
             <form id="{{client}}-text-input-form" class="chatroominput">
                 <textarea id="{{client}}-text-input" class="text-input chatroominputtext"></textarea>
-                <input type="image" alt="Send Message" src="img/{{theme}}/send.svg" value="Send">
+                <div id="{{client}}-voice-record-bar" class="chatroomvoicerecordbar" style="display: none;">
+                    <button type="button" id="{{client}}-voice-record-cancel" class="chatroomvoicecancelbtn"
+                        title="Cancel voice note">
+                        <img src="img/{{theme}}/cross.svg" data-src="cross.svg" alt="Cancel voice note">
+                    </button>
+                    <span id="{{client}}-voice-record-timer" class="chatroomvoicetimer">0:00</span>
+                </div>
+                <button type="button" id="{{client}}-voice-record-btn" class="chatroomvoicebtn"
+                    title="Record voice note">
+                    <img src="img/{{theme}}/micon.svg" data-src="micon.svg" alt="Record voice note">
+                </button>
+                <input type="image" id="{{client}}-text-send-btn" alt="Send Message" src="img/{{theme}}/send.svg"
+                    value="Send">
             </form>
             <div id="{{client}}-autocomplete" class="autocomplete"></div>
         </div>
