@@ -113,11 +113,10 @@
                     </svg>
                 </button>
             </div>
-            <div id="{{client}}-drag-and-drop-outer" class="chatroominputdraganddropouter">
-                <div id="{{client}}-drag-and-drop" class="chatroominputdraganddrop">
-                    <img src="" id="{{client}}-drag-and-drop-img" alt="Pending user uploaded image">
-                    <div id="{{client}}-drag-and-drop-cancel" class="chatroominputdraganddropclose"></div>
-                </div>
+            <div id="{{client}}-drag-and-drop-outer" class="chatroominputdraganddropouter" style="display: none;">
+                <div id="{{client}}-drag-and-drop" class="chatroominputdraganddrop"></div>
+                <button type="button" id="{{client}}-drag-and-drop-cancel" class="chatroominputdraganddropclose"
+                    title="Clear attachments">Clear</button>
             </div>
             <div id="{{client}}-reply-queue" class="chatroomreplyqueue" style="display: none;"></div>
             <form id="{{client}}-text-input-form" class="chatroominput">

@@ -246,7 +246,6 @@ export interface ClientHTML {
 
     dnd_outer: HTMLDivElement,
     dnd: HTMLDivElement,
-    dnd_img: HTMLImageElement,
     dnd_cancel: HTMLDivElement,
     reply_queue: HTMLDivElement,
 
@@ -524,7 +523,7 @@ export type RebuttalClientInternal = RebuttalClient & {
     peer_connection: Map<PeerUUID, RTCPeerConnection>,
     last_chat_y_pos: number,
     following_bottom: boolean,
-    cached_file_upload: Blob | null,
+    cached_file_uploads: File[],
     cached_tags: UserUUID[],
     cached_replies: v1_shared_message_reference[],
     autocompleteing: boolean,
@@ -551,6 +550,7 @@ export type RebuttalClientInternal = RebuttalClient & {
     add_reply_reference(ref: v1_shared_message_reference): void,
     remove_reply_reference(ref: v1_shared_message_reference): void,
     render_reply_queue(): void,
+    render_upload_queue(): void,
     jump_to_message(ref: v1_shared_message_reference): void,
     update_autocomplete(userlist: v1_shared_user[] | null),
     autocomplete(userid: UserUUID | null),
