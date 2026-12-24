@@ -368,7 +368,15 @@ export function create_app(no_init = false) {
                 void client.replace_all_peer_media();
             }
         },
-
+        stop_all_devices() {
+            this.allow_mic = false;
+            this.allow_webcam = false;
+            this.allow_livestream_video = false;
+            this.allow_livestream_audio = false;
+            this.close_webcam_device();
+            this.close_livestream();
+            this.update_device_state();
+        },
         ensure_device_permission() {
             if (!this.allow_webcam && !this.allow_mic) {
                 return;
@@ -512,6 +520,16 @@ export function create_app(no_init = false) {
             // Alert all clients just incase
             for (const client of this.client_list.values()) {
                 client.update_device_state();
+            }
+            const settings_bar = this.el.settings_img.parentElement;
+            if (settings_bar) {
+                const bar_left = settings_bar.getBoundingClientRect().left;
+                for (const input_form of document.querySelectorAll<HTMLElement>('.chatroominput')) {
+                    const host = input_form.parentElement;
+                    if (!host) continue;
+                    const overlap = Math.max(0, host.getBoundingClientRect().right - bar_left);
+                    input_form.style.setProperty('--settings-bar-width', `${overlap}px`);
+                }
             }
             if (this.local_live_stream) {
                 for (const audio of this.local_live_stream.getAudioTracks()) {
@@ -715,6 +733,24 @@ export function create_app(no_init = false) {
             this.el.toggle_webcam_img.onclick = () => { this.toggle_allow_webcam(); };
             this.el.toggle_livestream_img.onclick = () => { this.toggle_allow_livestream(); };
             this.el.hang_up_img.onclick = () => { this.hang_up() };
+            const sync_input_overlap = () => {
+                const settings_bar = this.el.settings_img.parentElement;
+                if (!settings_bar) return;
+                const bar_left = settings_bar.getBoundingClientRect().left;
+                for (const input_form of document.querySelectorAll<HTMLElement>('.chatroominput')) {
+                    const host = input_form.parentElement;
+                    if (!host) continue;
+                    const overlap = Math.max(0, host.getBoundingClientRect().right - bar_left);
+                    input_form.style.setProperty('--settings-bar-width', `${overlap}px`);
+                }
+            };
+            const settings_bar = this.el.settings_img.parentElement;
+            if (settings_bar) {
+                const ro = new ResizeObserver(sync_input_overlap);
+                ro.observe(settings_bar);
+                ro.observe(this.el.all_client_content);
+                window.addEventListener('resize', sync_input_overlap, { passive: true });
+            }
 
             const url = new URL(window.location.href);
             let id: string | undefined = undefined;

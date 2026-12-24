@@ -790,6 +790,7 @@ export function create_client(connection_id: ConnUUID, app: RebuttalApp, hostnam
             } else {
                 this.el.user_drawer.classList.toggle("collapsed");
             }
+            requestAnimationFrame(() => this.get_app().update_device_state());
         },
         populate_streams_in_voice_room: function (): void {
             throw new Error('Function not implemented.');
@@ -2151,13 +2152,18 @@ export function create_client(connection_id: ConnUUID, app: RebuttalApp, hostnam
             this.el.voice_view.innerHTML = "";
         },
         set_current_voice_room(room: RoomUUID | null) {
+            const was_in_voice = this.current_voice !== null;
             if (this.current_voice && (!room || room != this.current_voice)) {
                 this.close_connections();
             }
-            this.get_app().update_device_state();
             this.current_voice = room;
+            if (was_in_voice && room === null) {
+                this.get_app().stop_all_devices();
+                return;
+            }
             this.get_app().update_device_state();
         },
+
         popup_change_message(message) {
             this.window_mgr?.open_edit_message(message.text, (new_text) => {
                 this.send.update_message({
