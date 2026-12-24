@@ -48,79 +48,8 @@ import {
     bind_voiceroom_context_menu,
 } from './context_menus';
 import { refresh_server_settings_ui } from './server_settings_ui';
-
-function detect_device_descriptor(is_electron: boolean): v0_shared_device {
-    const ua = navigator.userAgent || '';
-    let os = 'Unknown';
-    if (/Windows/i.test(ua)) os = 'Windows';
-    else if (/Mac OS X|Macintosh/i.test(ua)) os = 'macOS';
-    else if (/Android/i.test(ua)) os = 'Android';
-    else if (/iPhone|iPad|iPod/i.test(ua)) os = 'iOS';
-    else if (/Linux/i.test(ua)) os = 'Linux';
-
-    const type: 'desktop' | 'mobile' | 'other' = is_electron
-        ? 'desktop'
-        : (/Android|iPhone|iPad|iPod|Mobile/i.test(ua) ? 'mobile' : 'other');
-
-    return {
-        os,
-        client: is_electron ? 'Rebuttal Desktop' : 'Rebuttal WebApp',
-        type,
-    };
-}
-
-function load_or_create_conn_uuid(origin: string, provided?: ConnUUID): ConnUUID {
-    if (provided) {
-        return provided;
-    }
-    const key = `rebuttal_conn_uuid_${origin}`;
-    try {
-        const existing = window.localStorage.getItem(key);
-        if (existing) {
-            return existing;
-        }
-        const generated = uuidv4();
-        window.localStorage.setItem(key, generated);
-        return generated;
-    } catch {
-        return uuidv4();
-    }
-}
-
-function summarize_top_reacts(
-    reacts: v1_reacts,
-    limit = 5,
-): { emoji: string; count: number; users: UserUUID[] }[] {
-    const grouped = new Map<string, UserUUID[]>();
-    for (const [user_id, emoji] of Object.entries(reacts)) {
-        if (!emoji) continue;
-        const users = grouped.get(emoji) ?? [];
-        users.push(user_id);
-        grouped.set(emoji, users);
-    }
-    return [...grouped.entries()]
-        .map(([emoji, users]) => ({ emoji, count: users.length, users }))
-        .sort((a, b) => b.count - a.count)
-        .slice(0, limit);
-}
-function resolve_asset_url(hostname: URL, is_electron: boolean, asset_path: string): string {
-    if (!asset_path) return '';
-    if (/^(https?:|data:|blob:)/i.test(asset_path)) return asset_path;
-    const normalized = asset_path.startsWith('/') ? asset_path : `/${asset_path}`;
-    if (is_electron && hostname) {
-        return `https://${hostname.host}${normalized}`;
-    }
-    return normalized;
-}
-
-function format_media_duration(seconds?: number): string {
-    if (seconds === undefined || !Number.isFinite(seconds) || seconds < 0) return '';
-    const total = Math.round(seconds);
-    const mins = Math.floor(total / 60);
-    const secs = total % 60;
-    return `${mins}:${secs.toString().padStart(2, '0')}`;
-}
-
+import { detect_device_descriptor, load_or_create_conn_uuid, resolve_asset_url, summarize_top_reacts } from './client_helpers.ts';
+import { create_inline_audio_player, format_media_duration } from './audio_player.ts';
 console.log('Using TensorFlow backend: ', tf.getBackend());
 export function create_client(connection_id: ConnUUID, app: RebuttalApp, hostname: URL, credentials: ClientCredentials) {
     const initial_conn_uuid = load_or_create_conn_uuid(hostname.origin, credentials.conn_uuid);
@@ -168,7 +97,6 @@ export function create_client(connection_id: ConnUUID, app: RebuttalApp, hostnam
     const text_input_form = <HTMLFormElement>document.getElementById(connection_id + "-text-input-form");
     const text_drag_and_drop_outer = <HTMLDivElement>document.getElementById(connection_id + "-drag-and-drop-outer");
     const text_drag_and_drop = <HTMLDivElement>document.getElementById(connection_id + "-drag-and-drop");
-    const text_drag_and_drop_image = <HTMLImageElement>document.getElementById(connection_id + "-drag-and-drop-img");
     const text_drag_and_drop_cancel = <HTMLDivElement>document.getElementById(connection_id + "-drag-and-drop-cancel");
     const reply_queue = <HTMLDivElement>document.getElementById(connection_id + "-reply-queue");
     const text_auto_complete = <HTMLDivElement>document.getElementById(connection_id + "-autocomplete");
@@ -247,7 +175,7 @@ export function create_client(connection_id: ConnUUID, app: RebuttalApp, hostnam
         watching_me: [],
         last_chat_y_pos: 0,
         following_bottom: true,
-        cached_file_upload: null,
+        cached_file_uploads: [],
         peer_connection: new Map(),
         cached_tags: [],
         cached_replies: [],
@@ -293,7 +221,6 @@ export function create_client(connection_id: ConnUUID, app: RebuttalApp, hostnam
             text_auto_complete,
             dnd: text_drag_and_drop,
             dnd_outer: text_drag_and_drop_outer,
-            dnd_img: text_drag_and_drop_image,
             dnd_cancel: text_drag_and_drop_cancel,
             reply_queue,
             add_room_button,
@@ -1186,6 +1113,12 @@ export function create_client(connection_id: ConnUUID, app: RebuttalApp, hostnam
 
                                 const render_attachments = () => {
                                     if (!message_attachments) return;
+                                    const existing_players = new Map<string, HTMLElement>();
+                                    for (const el of message_attachments.querySelectorAll<HTMLElement>('.message-attachment-audio[data-audio-url]')) {
+                                        if (el.dataset.audioUrl) {
+                                            existing_players.set(el.dataset.audioUrl, el);
+                                        }
+                                    }
                                     message_attachments.replaceChildren();
                                     if (!message.attachment || message.attachment.length === 0) {
                                         message_attachments.style.display = 'none';
@@ -1275,23 +1208,14 @@ export function create_client(connection_id: ConnUUID, app: RebuttalApp, hostnam
                                             };
                                             message_attachments.appendChild(card);
                                         } else if (mime.startsWith('audio/')) {
-                                            const wrap = document.createElement('div');
-                                            wrap.className = 'message-attachment-audio';
-                                            wrap.onclick = (e: MouseEvent) => e.stopPropagation();
-
-                                            const meta = document.createElement('div');
-                                            meta.className = 'message-attachment-audio-meta';
-                                            const dur = format_media_duration(known_upload?.duration);
-                                            meta.textContent = dur ? `${label} (${dur})` : label;
-
-                                            const audio = document.createElement('audio');
-                                            audio.controls = true;
-                                            audio.preload = 'metadata';
-                                            audio.src = full_url;
-
-                                            wrap.append(meta, audio);
-                                            message_attachments.appendChild(wrap);
+                                            let player = existing_players.get(full_url);
+                                            if (!player) {
+                                                player = create_inline_audio_player(full_url, label, known_upload?.duration);
+                                                player.dataset.audioUrl = full_url;
+                                            }
+                                            message_attachments.appendChild(player);
                                         } else {
+
                                             const link = document.createElement('a');
                                             link.className = 'message-attachment-file';
                                             link.href = full_url;
@@ -1393,27 +1317,8 @@ export function create_client(connection_id: ConnUUID, app: RebuttalApp, hostnam
                             behavior: 'smooth',
                         });
                     }
-
-
                 }
-                // Input Section
-                if (this.cached_file_upload) {
-                    this.el.dnd_outer.style.display = '';
-                    this.el.dnd.style.display = '';
-                    const image = this.el.dnd_img;
-                    const reader = new FileReader();
-                    reader.onload = function (event) {
-                        if (event.target) {
-                            const result = event.target.result;
-                            if (result && typeof (result) === "string") {
-                                image.src = result;
-                            }
-                        }
-                    };
-                    reader.readAsDataURL(this.cached_file_upload);
-                } else {
-                    this.el.dnd_outer.style.display = 'none';
-                }
+                this.render_upload_queue();
             }
         },
         populate_room_list() {
@@ -2407,27 +2312,31 @@ export function create_client(connection_id: ConnUUID, app: RebuttalApp, hostnam
             }
             // No specific invite, fallback to infinite sign_up.
             credentials.invite = "sign_up";
-            // Add callback to cancel sending attachment
-            this.el.dnd_cancel.onclick = () => { this.cached_file_upload = null; this.populate_room(); };
-            const attach_image_file = (files: FileList | null | undefined): boolean => {
+            // Add callback to cancel sending attachments
+            this.el.dnd_cancel.onclick = () => {
+                this.cached_file_uploads = [];
+                this.render_upload_queue();
+            };
+            const attach_files = (files: FileList | null | undefined): boolean => {
                 if (!files || files.length === 0) {
                     return false;
                 }
+                let added = false;
                 for (const file of files) {
-                    if (file.type.startsWith('image/')) {
-                        this.cached_file_upload = file;
-                        this.populate_room();
-                        return true;
-                    }
+                    this.cached_file_uploads.push(file);
+                    added = true;
                 }
-                return false;
+                if (added) {
+                    this.render_upload_queue();
+                }
+                return added;
             };
 
             const handle_dragover = (event: DragEvent) => {
                 event.preventDefault();
             };
             const handle_drop = (event: DragEvent) => {
-                if (attach_image_file(event.dataTransfer?.files)) {
+                if (attach_files(event.dataTransfer?.files)) {
                     event.preventDefault();
                 }
             };
@@ -2437,11 +2346,10 @@ export function create_client(connection_id: ConnUUID, app: RebuttalApp, hostnam
             this.el.text_input.ondragover = handle_dragover;
             this.el.text_input.ondrop = handle_drop;
             this.el.text_input.onpaste = (event: ClipboardEvent) => {
-                if (attach_image_file(event.clipboardData?.files)) {
+                if (attach_files(event.clipboardData?.files)) {
                     event.preventDefault();
                 }
             };
-
             // Callback to scroller moved
             const scroller = this.el.text_chat_scroller;
             this.el.scroll_bottom_btn.onclick = () => {
@@ -2685,7 +2593,7 @@ export function create_client(connection_id: ConnUUID, app: RebuttalApp, hostnam
                 this.send_message();
                 return false;
             };
-            this.el.dnd.style.display = 'none';
+            this.el.dnd_outer.style.display = 'none';
             this.connect();
         },
         find_cached_message(ref: v1_shared_message_reference): v1_shared_message_real | null {
@@ -2767,6 +2675,50 @@ export function create_client(connection_id: ConnUUID, app: RebuttalApp, hostnam
             );
             this.render_reply_queue();
         },
+        render_upload_queue() {
+            const outer = this.el.dnd_outer;
+            const list = this.el.dnd;
+            if (!outer || !list) return;
+            list.replaceChildren();
+            if (this.cached_file_uploads.length === 0) {
+                outer.style.display = 'none';
+                return;
+            }
+            outer.style.display = 'flex';
+            this.cached_file_uploads.forEach((file, index) => {
+                const item = document.createElement('div');
+                item.className = 'dnd-preview-item';
+                item.title = file.name;
+
+                if (file.type.startsWith('image/')) {
+                    const img = document.createElement('img');
+                    img.className = 'dnd-preview-thumb';
+                    img.alt = file.name;
+                    const obj_url = URL.createObjectURL(file);
+                    img.src = obj_url;
+                    img.onload = () => URL.revokeObjectURL(obj_url);
+                    item.appendChild(img);
+                } else {
+                    const badge = document.createElement('div');
+                    badge.className = 'dnd-preview-badge';
+                    badge.textContent = `${file.name}`;
+                    item.appendChild(badge);
+                }
+
+                const remove_btn = document.createElement('button');
+                remove_btn.type = 'button';
+                remove_btn.className = 'dnd-preview-remove';
+                remove_btn.textContent = '×';
+                remove_btn.title = `Remove ${file.name}`;
+                remove_btn.onclick = () => {
+                    this.cached_file_uploads.splice(index, 1);
+                    this.render_upload_queue();
+                };
+
+                item.appendChild(remove_btn);
+                list.appendChild(item);
+            });
+        },
         render_reply_queue() {
             const bar = this.el.reply_queue;
             if (!bar) return;
@@ -2824,16 +2776,25 @@ export function create_client(connection_id: ConnUUID, app: RebuttalApp, hostnam
             const room_id = this.get_current_view()!.id;
             const tags = [...this.cached_tags];
             const replies = [...this.cached_replies];
-            const upload_file = this.cached_file_upload;
-            if (upload_file) {
-                const mime_type = upload_file.type || "application/octet-stream";
-                void this.upload_file(upload_file)
-                    .then((uploaded) => {
+            const upload_files = [...this.cached_file_uploads];
+
+            if (upload_files.length > 0) {
+                void Promise.all(
+                    upload_files.map(async (file) => {
+                        const fallback_mime = file.type || "application/octet-stream";
+                        const uploaded = await this.upload_file(file);
+                        return {
+                            type: uploaded.mime_type || fallback_mime,
+                            url: uploaded.path,
+                        };
+                    }),
+                )
+                    .then((attachments) => {
                         this.send.message(room_id, {
                             text,
                             tags,
                             url: [],
-                            attachment: [{ type: uploaded.mime_type || mime_type, url: uploaded.path }],
+                            attachment: attachments,
                             reply: replies,
                         });
                     })
@@ -2856,9 +2817,11 @@ export function create_client(connection_id: ConnUUID, app: RebuttalApp, hostnam
             rebuttal.cached_tags = [];
             rebuttal.cached_replies = [];
             rebuttal.render_reply_queue();
-            rebuttal.cached_file_upload = null;
+            rebuttal.cached_file_uploads = [];
+            rebuttal.render_upload_queue();
             rebuttal.populate_room();
             rebuttal.el.text_input.focus();
+
 
         },
     };

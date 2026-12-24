@@ -499,8 +499,7 @@ export function create_app(no_init = false) {
         set_fullscreen_element(element: HTMLElement, metadata: FullscreenMetadata) {
             if (this.fullscreen_metadata == null) {
                 this.fullscreen_metadata = metadata;
-                // Implied remove from parent? Probably better to implicitly do so before calling this.
-                this.el.fullscreen_div.append(element);
+                this.el.fullscreen_div.replaceChildren(element);
                 this.el.fullscreen_div.style.display = "flex";
             }
         },
@@ -510,6 +509,7 @@ export function create_app(no_init = false) {
                 if (this.fullscreen_metadata.closed_callback) {
                     this.fullscreen_metadata.closed_callback();
                 }
+                this.el.fullscreen_div.replaceChildren();
                 this.fullscreen_metadata = null;
             }
         },
