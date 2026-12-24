@@ -990,7 +990,7 @@ export function create_client(connection_id: ConnUUID, app: RebuttalApp, hostnam
             if (room.type === 'voice') {
                 this.el.voice_view.style.display = '';
                 this.el.text_view.style.display = 'none';
-                this.el.text_input.style.display = 'none';
+                this.el.text_input_form.style.display = 'none';
 
                 if (!voiceroom || voiceroom.id !== room.id) {
                     this.populate_voice_lobby(room);
@@ -999,7 +999,7 @@ export function create_client(connection_id: ConnUUID, app: RebuttalApp, hostnam
             if (room.type === 'text') {
                 this.el.voice_view.style.display = 'none';
                 this.el.text_view.style.display = '';
-                this.el.text_input.style.display = '';
+                this.el.text_input_form.style.display = '';
                 const curent_view_messages = this.messages.get(this.current_view);
                 if (curent_view_messages !== undefined) {
                     const max_seen_avatars = 5;
