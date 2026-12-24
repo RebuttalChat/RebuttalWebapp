@@ -163,6 +163,7 @@ export interface RebuttalApp {
     ensure_livestream_permission(),
     close_webcam_device(),
     close_livestream(),
+    stop_all_devices(),
     create_audio_constraints(): MediaTrackConstraints,
     create_video_constraints(): MediaTrackConstraints,
     create_constraints(): MediaStreamConstraints,
