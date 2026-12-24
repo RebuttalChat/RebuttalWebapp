@@ -137,10 +137,12 @@ export function handle_message(client: RebuttalClientInternal,
             return;
         case "voice_session_started": {
             const { room_id } = packet;
-            client.pending_voice_room = null;
-            client.voluntary_voice_leave = false;
-            client.voice_evicted_reason = null;
             client.set_current_voice_room(room_id);
+            for (const other of client.get_app().get_all_clients()) {
+                if (other !== client && other.get_current_voice_room() !== null) {
+                    other.hang_up();
+                }
+            }
             client.set_current_view(room_id);
             const vr = client.get_room(room_id);
             if (vr) {
@@ -155,18 +157,10 @@ export function handle_message(client: RebuttalClientInternal,
         }
             return;
         case "voice_session_ended": {
-            const was_in_voice = client.get_current_voice_room() !== null;
             client.set_current_voice_room(null);
             client.close_connections();
             client.i_am_watching = [];
             client.watching_me = [];
-            if (client.get_app().has_live_stream()) {
-                client.get_app().close_livestream();
-            }
-            if (was_in_voice && !client.voluntary_voice_leave) {
-                client.voice_evicted_reason = "Disconnected from voice";
-            }
-            client.voluntary_voice_leave = false;
             client.get_app().play_sound('voiceleave');
             client.get_app().update_device_state();
             client.populate_room();
@@ -178,16 +172,10 @@ export function handle_message(client: RebuttalClientInternal,
                 client.get_app().play_sound('voicejoin');
                 client.create_peer_connection(peer_id);
             }
-            if (client.peer_is_me(peer_id) && client.pending_voice_room === room_id) {
-                client.pending_voice_room = null;
-                client.voluntary_voice_leave = false;
-                client.voice_evicted_reason = null;
-                client.set_current_voice_room(room_id);
-                client.set_current_view(room_id);
-            }
             client.populate_room();
             client.get_app().update_device_state();
         }
+
             return;
         case "update_text": {
             const { room_id, segment, messages } = packet;

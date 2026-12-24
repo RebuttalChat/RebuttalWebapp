@@ -508,7 +508,6 @@ export type RebuttalClientInternal = RebuttalClient & {
     pending_two_factor_secret: string | null,
     pending_two_factor_uri: string | null,
     pending_candidates: Map<PeerUUID, RTCIceCandidateInit[]>,
-    pending_voice_room: RoomUUID | null,
     pending_jump_ref: v1_shared_message_reference | null,
     pending_calls: Set<UserUUID>,
     devices: v1_shared_device_metadata[],
@@ -534,8 +533,6 @@ export type RebuttalClientInternal = RebuttalClient & {
     live_streams: Map<PeerUUID, MediaStream>,
     webcam_streams: Map<PeerUUID, MediaStream>,
     skip_scroll_calc: boolean,
-    voice_evicted_reason: string | null,
-    voluntary_voice_leave: boolean,
     remote_video_roles: Map<UserUUID, Map<string, MediaContentRole>>,
     local_video_transceivers: Map<PeerUUID, { main?: RTCRtpTransceiver; slides?: RTCRtpTransceiver }>,
     remote_device_state: Map<PeerUUID, RemoteDeviceState>
