@@ -142,10 +142,6 @@ export function create_sender(): Sender {
         delete_account: function (password: string, code?: string) {
             this.packet({ type: 'delete_account', password, code });
         },
-        upload: function (file_name: string, raw_file: string, req_id: string = make_req_id()): string {
-            this.packet({ type: 'upload', file_name, raw_file, req_id });
-            return req_id;
-        },
         list_uploads: function (user_id?: UserUUID) {
             this.packet({ type: 'list_uploads', user_id });
         },

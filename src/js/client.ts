@@ -196,7 +196,6 @@ export function create_client(connection_id: ConnUUID, app: RebuttalApp, hostnam
         seen_state: new Map(),
         last_sent_seen: new Map(),
         last_user_activity_at: Date.now(),
-        pending_uploads: new Map(),
         pending_messages: new Map(),
         pending_private_rooms: new Map(),
         pending_jump_ref: null,
@@ -2043,12 +2042,38 @@ export function create_client(connection_id: ConnUUID, app: RebuttalApp, hostnam
                 });
             });
         },
-        on_upload_receipt(req_id: string, upload?: v1_shared_upload) {
-            const callback = this.pending_uploads.get(req_id);
-            if (callback) {
-                this.pending_uploads.delete(req_id);
-                callback(upload);
+        async upload_file(file: File | Blob, file_name?: string): Promise<v1_shared_upload> {
+            const resolved_name = file_name || (file instanceof File ? file.name : "upload");
+            const user_id = this.get_user_uuid() ?? "";
+            const encoded_pass = btoa(
+                Array.from(new TextEncoder().encode(this.password ?? ""), (b) => String.fromCharCode(b)).join(""),
+            );
+
+            let upload_url = "/upload";
+            if (this.get_app().is_running_in_electron() && this.hostname) {
+                const base = new URL(this.hostname.href);
+                base.protocol = base.protocol === "wss:" ? "https:" : "http:";
+                base.pathname = "/upload";
+                base.search = "";
+                upload_url = base.toString();
             }
+
+            const form = new FormData();
+            form.append("file", file, resolved_name);
+
+            const res = await fetch(upload_url, {
+                method: "POST",
+                headers: {
+                    "X-User-Id": user_id,
+                    "X-Conn-Id": this.session_conn_uuid,
+                    "X-Password": encoded_pass,
+                },
+                body: form,
+            });
+            if (!res.ok) {
+                throw new Error(`Upload failed (${res.status})`);
+            }
+            return (await res.json()) as v1_shared_upload;
         },
         on_message_receipt(req_id: string, ref?: v1_shared_message_reference) {
             this.pending_messages.delete(req_id);
@@ -2686,34 +2711,23 @@ export function create_client(connection_id: ConnUUID, app: RebuttalApp, hostnam
             const tags = [...this.cached_tags];
             const replies = [...this.cached_replies];
             const upload_file = this.cached_file_upload;
-
             if (upload_file) {
-                const file_name = (upload_file as File).name || "upload";
                 const mime_type = upload_file.type || "application/octet-stream";
-                const reader = new FileReader();
-                reader.onload = (event) => {
-                    if (event.target) {
-                        const result = event.target.result as string;
-                        const split = result.split(',');
-                        const req_id = this.send.upload(file_name, split[1]);
-                        this.pending_uploads.set(req_id, (uploaded) => {
-                            if (!uploaded) {
-                                console.warn("File upload failed for req_id:", req_id);
-                                return;
-                            }
-
-                            this.send.message(room_id, {
-                                text,
-                                tags,
-                                url: [],
-                                attachment: [{ type: mime_type, url: uploaded.path }],
-                                reply: replies,
-                            });
+                void this.upload_file(upload_file)
+                    .then((uploaded) => {
+                        this.send.message(room_id, {
+                            text,
+                            tags,
+                            url: [],
+                            attachment: [{ type: uploaded.mime_type || mime_type, url: uploaded.path }],
+                            reply: replies,
                         });
-                    }
-                };
-                reader.readAsDataURL(upload_file);
+                    })
+                    .catch((err) => {
+                        console.warn("File upload failed:", err);
+                    });
             } else {
+
                 this.send.message(
                     room_id,
                     {
