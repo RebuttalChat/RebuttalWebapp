@@ -263,7 +263,6 @@ export function bind_voiceroom_context_menu(
                 text: 'Leave chat',
                 class: '',
                 callback: () => {
-                    client.voluntary_voice_leave = true;
                     client.send.leave_room();
                 },
             });
@@ -272,7 +271,6 @@ export function bind_voiceroom_context_menu(
                 text: 'Join chat',
                 class: '',
                 callback: () => {
-                    client.pending_voice_room = room.id;
                     client.send.join_room(room.id);
                 },
             });

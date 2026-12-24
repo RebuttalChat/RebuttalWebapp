@@ -256,9 +256,6 @@ export function create_client(connection_id: ConnUUID, app: RebuttalApp, hostnam
         autocompleteselection: 0,
         live_streams: new Map(),
         webcam_streams: new Map(),
-        voluntary_voice_leave: false,
-        voice_evicted_reason: null,
-        pending_voice_room: null,
         window_mgr: null,
         hostname,
         username: credentials.username,
@@ -1523,16 +1520,6 @@ export function create_client(connection_id: ConnUUID, app: RebuttalApp, hostnam
                 title.textContent = room.name;
             }
 
-            const notice = lobby.querySelector<HTMLElement>('.voice-lobby-notice');
-            if (notice) {
-                if (this.voice_evicted_reason) {
-                    notice.textContent = this.voice_evicted_reason;
-                    notice.style.display = '';
-                } else {
-                    notice.style.display = 'none';
-                }
-            }
-
             const list = lobby.querySelector<HTMLElement>('.voice-lobby-users');
             const empty = lobby.querySelector<HTMLElement>('.voice-lobby-empty');
             const more = lobby.querySelector<HTMLElement>('.voice-lobby-more');
@@ -1587,8 +1574,6 @@ export function create_client(connection_id: ConnUUID, app: RebuttalApp, hostnam
             const join_btn = lobby.querySelector<HTMLButtonElement>('.voice-lobby-join');
             if (join_btn) {
                 join_btn.onclick = () => {
-                    this.voice_evicted_reason = null;
-                    this.pending_voice_room = room.id;
                     this.send.join_room(room.id);
                 };
             }
@@ -2292,7 +2277,6 @@ export function create_client(connection_id: ConnUUID, app: RebuttalApp, hostnam
                 if (room_id) {
                     this.set_current_view(room_id);
                     if (room_type === 'voice') {
-                        this.pending_voice_room = room_id;
                         this.send.join_room(room_id);
                     }
                 }
@@ -2324,9 +2308,6 @@ export function create_client(connection_id: ConnUUID, app: RebuttalApp, hostnam
 
         hang_up() {
             this.send.leave_room();
-
-            this.current_voice = null;
-            this.close_connections();
         },
         show_custom_window(custom_window: v1_shared_custom_window) {
             if (this.window_mgr) {
@@ -2525,7 +2506,6 @@ export function create_client(connection_id: ConnUUID, app: RebuttalApp, hostnam
                             if (room_id) {
                                 this.set_current_view(room_id);
                                 if (room_type === 'voice') {
-                                    this.pending_voice_room = room_id;
                                     this.send.join_room(room_id);
                                 }
                             }
