@@ -186,11 +186,11 @@ export function create_app(no_init = false) {
             this.hide_all_tabs();
             if (id == null) {
                 this.show_tab(null);
+                this.update_device_state();
                 return;
             }
             this.show_tab(id);
-            // It disappears when invisible?
-            // document.getElementById("add_server_form")!.onsubmit = (e) => { return this.add_client(e); };
+            this.update_device_state();
         },
         set_theme(theme: string) {
             if (this.get_settings().get_theme() !== theme) {
@@ -522,6 +522,16 @@ export function create_app(no_init = false) {
                 };
             }
 
+            const active_client = this.active_tab !== null ? this.get_client(this.active_tab) : null;
+            const in_voice = active_client !== null
+                ? active_client.get_current_voice_room() !== null
+                : Array.from(this.client_list.values()).some((c) => c.get_current_voice_room() !== null);
+            const voice_display = in_voice ? '' : 'none';
+
+            this.el.toggle_mic_img.style.display = voice_display;
+            this.el.toggle_webcam_img.style.display = voice_display;
+            this.el.toggle_livestream_img.style.display = voice_display;
+            this.el.hang_up_img.style.display = voice_display;
 
             this.el.toggle_mic_img.src = "img/" + this.get_settings().get_theme() + (this.has_mic() ? "/micon.svg" : "/micoff.svg");
             this.el.toggle_webcam_img.src = "img/" + this.get_settings().get_theme() + (this.has_webcam() ? "/webcamon.svg" : "/webcamoff.svg");
