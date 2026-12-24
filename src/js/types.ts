@@ -26,6 +26,7 @@ import {
 } from 'rebuttal-protocol/iface/v1/shared.iface';
 import { any_cts_packet } from 'rebuttal-protocol/iface/all.iface';
 import { type WindowManager } from './windows';
+import { VoiceRecording } from './voice_recorder';
 
 export type MediaContentRole = "main" | "slides";
 
@@ -241,6 +242,11 @@ export interface ClientHTML {
     scroll_bottom_btn: HTMLButtonElement,
     text_input: HTMLInputElement,
     text_input_form: HTMLFormElement,
+    text_send_btn: HTMLInputElement,
+    voice_record_btn: HTMLButtonElement,
+    voice_record_bar: HTMLDivElement,
+    voice_record_cancel: HTMLButtonElement,
+    voice_record_timer: HTMLSpanElement,
     text_auto_complete: HTMLDivElement,
     load_more_text: HTMLDivElement,
 
@@ -524,6 +530,7 @@ export type RebuttalClientInternal = RebuttalClient & {
     last_chat_y_pos: number,
     following_bottom: boolean,
     cached_file_uploads: File[],
+    active_voice_recording: VoiceRecording | null,
     cached_tags: UserUUID[],
     cached_replies: v1_shared_message_reference[],
     autocompleteing: boolean,
@@ -558,6 +565,9 @@ export type RebuttalClientInternal = RebuttalClient & {
     is_watching_me(userid: UserUUID): boolean,
 
     restart_stream(userid: UserUUID),
+    begin_voice_note(): Promise<void>,
+    cancel_voice_note(): void,
+    send_voice_note(): Promise<void>,
 
     perform_body_pix(net: BodyPix, canvas: HTMLCanvasElement, video: HTMLVideoElement): Promise<void>,
     get_earliest_text_segment(roomid: RoomUUID): number | undefined,

@@ -50,6 +50,7 @@ import {
 import { refresh_server_settings_ui } from './server_settings_ui';
 import { detect_device_descriptor, load_or_create_conn_uuid, resolve_asset_url, summarize_top_reacts } from './client_helpers.ts';
 import { create_inline_audio_player, format_media_duration } from './audio_player.ts';
+import { start_voice_note_recording } from './voice_recorder.ts';
 console.log('Using TensorFlow backend: ', tf.getBackend());
 export function create_client(connection_id: ConnUUID, app: RebuttalApp, hostname: URL, credentials: ClientCredentials) {
     const initial_conn_uuid = load_or_create_conn_uuid(hostname.origin, credentials.conn_uuid);
@@ -95,6 +96,11 @@ export function create_client(connection_id: ConnUUID, app: RebuttalApp, hostnam
     const scroll_bottom_btn = <HTMLButtonElement>document.getElementById(connection_id + "-scroll-bottom-btn");
     const text_input = <HTMLInputElement>document.getElementById(connection_id + "-text-input");
     const text_input_form = <HTMLFormElement>document.getElementById(connection_id + "-text-input-form");
+    const text_send_btn = <HTMLInputElement>document.getElementById(connection_id + "-text-send-btn");
+    const voice_record_btn = <HTMLButtonElement>document.getElementById(connection_id + "-voice-record-btn");
+    const voice_record_bar = <HTMLDivElement>document.getElementById(connection_id + "-voice-record-bar");
+    const voice_record_cancel = <HTMLButtonElement>document.getElementById(connection_id + "-voice-record-cancel");
+    const voice_record_timer = <HTMLSpanElement>document.getElementById(connection_id + "-voice-record-timer");
     const text_drag_and_drop_outer = <HTMLDivElement>document.getElementById(connection_id + "-drag-and-drop-outer");
     const text_drag_and_drop = <HTMLDivElement>document.getElementById(connection_id + "-drag-and-drop");
     const text_drag_and_drop_cancel = <HTMLDivElement>document.getElementById(connection_id + "-drag-and-drop-cancel");
@@ -176,6 +182,7 @@ export function create_client(connection_id: ConnUUID, app: RebuttalApp, hostnam
         last_chat_y_pos: 0,
         following_bottom: true,
         cached_file_uploads: [],
+        active_voice_recording: null,
         peer_connection: new Map(),
         cached_tags: [],
         cached_replies: [],
@@ -203,6 +210,11 @@ export function create_client(connection_id: ConnUUID, app: RebuttalApp, hostnam
             core_view,
             text_view,
             text_input,
+            text_send_btn,
+            voice_record_btn,
+            voice_record_bar,
+            voice_record_cancel,
+            voice_record_timer,
             voice_view,
             login_go_signup,
             login_form,
@@ -1210,7 +1222,7 @@ export function create_client(connection_id: ConnUUID, app: RebuttalApp, hostnam
                                         } else if (mime.startsWith('audio/')) {
                                             let player = existing_players.get(full_url);
                                             if (!player) {
-                                                player = create_inline_audio_player(full_url, label, known_upload?.duration);
+                                                player = create_inline_audio_player(full_url, known_upload?.duration);
                                                 player.dataset.audioUrl = full_url;
                                             }
                                             message_attachments.appendChild(player);
@@ -2095,7 +2107,8 @@ export function create_client(connection_id: ConnUUID, app: RebuttalApp, hostnam
                 body: form,
             });
             if (!res.ok) {
-                throw new Error(`Upload failed (${res.status})`);
+                const detail = await res.text().catch(() => '');
+                throw new Error(`Upload failed (${res.status}): ${detail}`);
             }
             return (await res.json()) as v1_shared_upload;
         },
@@ -2588,11 +2601,22 @@ export function create_client(connection_id: ConnUUID, app: RebuttalApp, hostnam
                     return false;
                 }
             }
+            this.el.voice_record_btn.onclick = () => {
+                void this.begin_voice_note();
+            };
+            this.el.voice_record_cancel.onclick = () => {
+                this.cancel_voice_note();
+            };
             this.el.text_input_form.onsubmit = (event) => {
                 if (event) { event.preventDefault(); }
-                this.send_message();
+                if (this.active_voice_recording) {
+                    void this.send_voice_note();
+                } else {
+                    this.send_message();
+                }
                 return false;
             };
+
             this.el.dnd_outer.style.display = 'none';
             this.connect();
         },
@@ -2770,6 +2794,73 @@ export function create_client(connection_id: ConnUUID, app: RebuttalApp, hostnam
                 bar.appendChild(pill);
             }
 
+        },
+        async begin_voice_note() {
+            if (this.active_voice_recording) return;
+            this.el.text_input.style.display = 'none';
+            this.el.voice_record_btn.style.display = 'none';
+            this.el.voice_record_bar.style.display = 'flex';
+            this.el.voice_record_timer.textContent = '0:00';
+            this.el.text_send_btn.title = 'Send Voice Note';
+            this.el.text_send_btn.alt = 'Send Voice Note';
+
+            try {
+                this.active_voice_recording = await start_voice_note_recording(
+                    this.get_app().create_audio_constraints(),
+                    (elapsed) => {
+                        this.el.voice_record_timer.textContent = format_media_duration(elapsed) || '0:00';
+                    },
+                );
+
+            } catch (err) {
+                console.warn('Microphone access failed for voice note:', err);
+                this.cancel_voice_note();
+            }
+        },
+        cancel_voice_note() {
+            if (this.active_voice_recording) {
+                this.active_voice_recording.cancel();
+                this.active_voice_recording = null;
+            }
+            this.el.voice_record_bar.style.display = 'none';
+            this.el.text_input.style.display = '';
+            this.el.voice_record_btn.style.display = '';
+            this.el.text_send_btn.title = 'Send Message';
+            this.el.text_send_btn.alt = 'Send Message';
+            this.el.text_input.focus();
+        },
+        async send_voice_note() {
+            const recording = this.active_voice_recording;
+            if (!recording) return;
+            this.active_voice_recording = null;
+
+            const room = this.get_current_view();
+            const replies = [...this.cached_replies];
+
+            this.el.voice_record_bar.style.display = 'none';
+            this.el.text_input.style.display = '';
+            this.el.voice_record_btn.style.display = '';
+            this.el.text_send_btn.title = 'Send Message';
+            this.el.text_send_btn.alt = 'Send Message';
+
+            const file = await recording.stop_and_get_file();
+            if (!file || !room) return;
+
+            this.cached_replies = [];
+            this.render_reply_queue();
+
+            try {
+                const uploaded = await this.upload_file(file);
+                this.send.message(room.id, {
+                    text: '',
+                    tags: [],
+                    url: [],
+                    attachment: [{ type: uploaded.mime_type || file.type, url: uploaded.path }],
+                    reply: replies,
+                });
+            } catch (err) {
+                console.warn('Voice note upload failed:', err);
+            }
         },
         send_message() {
             const text = this.el.text_input.value;

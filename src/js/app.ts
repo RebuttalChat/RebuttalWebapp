@@ -409,7 +409,7 @@ export function create_app(no_init = false) {
                     }
 
                     if (needs_audio && this.local_webcam_stream.getAudioTracks().length > 0) {
-                        this.local_filtered_stream = create_sound_reader(this.local_webcam_stream).stream;
+                        this.local_filtered_stream = create_sound_reader(this.local_webcam_stream);
                     }
 
                     this.update_device_state();
