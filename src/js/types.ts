@@ -353,7 +353,7 @@ export interface RebuttalClient {
     on_message_react(ref: v1_shared_message_reference, reacts: v1_reacts): void,
     on_update_seen(user_id: UserUUID, ref: v1_shared_message_reference): void,
     on_message_receipt(req_id: string, ref?: v1_shared_message_reference): void,
-    on_upload_receipt(req_id: string, upload?: v1_shared_upload): void,
+    upload_file(file: File | Blob, file_name?: string): Promise<v1_shared_upload>,
 
     is_showing_popup(): boolean,
 
@@ -449,7 +449,6 @@ export interface Sender {
     begin_two_factor_setup: () => void,
     confirm_two_factor_setup: (code: string) => void,
     disable_two_factor: (password: string, code: string) => void,
-    upload: (file_name: string, raw_file: string, req_id?: string) => string,
     list_uploads: (user_id?: UserUUID) => void,
     delete_upload: (path: string, user_id?: UserUUID) => void,
     set_avatar: (path: string | null) => void,
@@ -542,7 +541,6 @@ export type RebuttalClientInternal = RebuttalClient & {
     window_mgr: WindowManager | null,
     seen_state: Map<RoomUUID, Map<UserUUID, number>>,
     pending_messages: Map<string, { room_id: RoomUUID, message: v1_shared_message_ephemeral }>,
-    pending_uploads: Map<string, (upload?: v1_shared_upload) => void>,
     pending_private_rooms: Map<string, (room_id?: RoomUUID) => void>,
     admin_private_rooms: v1_shared_room[],
     on_private_room_receipt(req_id: string, room_id?: RoomUUID): void,

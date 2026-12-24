@@ -264,14 +264,21 @@ export function init_server_settings_ui(app: RebuttalApp, server_btn: HTMLElemen
                 upload_btn.onclick = () => {
                     const file = file_inp.files?.[0];
                     if (!file) return;
-                    const reader = new FileReader();
-                    reader.onload = () => {
-                        if (typeof reader.result !== 'string') return;
-                        const b64 = reader.result.includes(',') ? reader.result.split(',')[1] : reader.result; if (b64) client.send.upload(file.name, b64);
-                    };
-                    reader.readAsDataURL(file);
+                    upload_btn.disabled = true;
+                    void client.upload_file(file)
+                        .then(() => {
+                            file_inp.value = '';
+                            client.send.list_uploads();
+                        })
+                        .catch((err) => {
+                            console.warn("File upload failed:", err);
+                        })
+                        .finally(() => {
+                            upload_btn.disabled = false;
+                        });
                 };
             }
+
             if (clear_avatar_btn) {
                 clear_avatar_btn.onclick = () => client.send.set_avatar(null);
             }

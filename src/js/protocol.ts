@@ -407,10 +407,6 @@ export function handle_message(client: RebuttalClientInternal,
             client.on_message_receipt(packet.req_id, packet.ref);
         }
             return;
-        case 'upload_receipt': {
-            client.on_upload_receipt(packet.req_id, packet.upload);
-        }
-            return;
         case 'private_room_receipt': {
             client.on_private_room_receipt(packet.req_id, packet.room_id);
         }
