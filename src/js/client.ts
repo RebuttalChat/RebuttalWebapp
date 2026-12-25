@@ -17,6 +17,7 @@ import client_template_room_selector from '../templates/client-room-selector.htm
 import client_template_user_selector from '../templates/client-user-selector.html';
 import client_template_lobby from '../templates/voice-lobby.html';
 import client_template_lobby_user from '../templates/voice-lobby-user.html';
+import client_template_attachment_image from '../templates/client-attachment-image.html';
 import app_template_server_icon from '../templates/app_server_icon.html';
 import { drawBokehEffect, load } from '@tensorflow-models/body-pix';
 import * as tf from '@tensorflow/tfjs';
@@ -1152,11 +1153,10 @@ export function create_client(connection_id: ConnUUID, app: RebuttalApp, hostnam
                                         const label = att.file_name || 'Attachment';
 
                                         if (mime.startsWith('image/')) {
-                                            const img = document.createElement('img');
-                                            img.className = 'message-attachment-img';
-                                            img.src = thumb_url || full_url;
-                                            img.alt = label;
-                                            img.title = label;
+                                            const img = <HTMLImageElement>this.reconstitute(
+                                                client_template_attachment_image,
+                                                { src: thumb_url || full_url, label },
+                                            );
                                             img.onclick = (e: MouseEvent) => {
                                                 e.stopPropagation();
                                                 const fs_img = document.createElement('img');
