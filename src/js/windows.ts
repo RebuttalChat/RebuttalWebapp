@@ -4,7 +4,7 @@ import {
     v1_shared_room,
     v1_shared_room_type,
     v1_shared_user,
-    type v1_reacts,
+    type v1_shared_reacts,
     type v1_shared_custom_window,
     type v1_shared_ui_button,
     type v1_shared_ui_node,
@@ -85,8 +85,8 @@ export interface WindowManager {
         current_react: string | undefined,
         on_select: (emoji: string) => void,
     ): void;
-    open_reactions_overview(reacts: v1_reacts): void;
-    open_reactions_overview(reacts: v1_reacts): void;
+    open_reactions_overview(reacts: v1_shared_reacts): void;
+    open_reactions_overview(reacts: v1_shared_reacts): void;
     open_create_private_room(
         users: v1_shared_user[],
         self_id: UserUUID | undefined,
@@ -835,7 +835,7 @@ export function create_window_manager(
         });
     }
 
-    function open_reactions_overview(reacts: v1_reacts): void {
+    function open_reactions_overview(reacts: v1_shared_reacts): void {
         const body = document.createElement('div');
         body.className = 'window-vstack';
 

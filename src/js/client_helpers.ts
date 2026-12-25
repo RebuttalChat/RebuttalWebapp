@@ -1,6 +1,6 @@
 import { v4 as uuidv4 } from 'uuid';
 import type { ConnUUID, v0_shared_device } from 'rebuttal-protocol/iface/v0/shared.iface';
-import type { UserUUID, v1_reacts } from 'rebuttal-protocol/iface/v1/shared.iface';
+import type { UserUUID, v1_shared_reacts } from 'rebuttal-protocol/iface/v1/shared.iface';
 
 export function detect_device_descriptor(is_electron: boolean): v0_shared_device {
     const ua = navigator.userAgent || '';
@@ -41,7 +41,7 @@ export function load_or_create_conn_uuid(origin: string, provided?: ConnUUID): C
 }
 
 export function summarize_top_reacts(
-    reacts: v1_reacts,
+    reacts: v1_shared_reacts,
     limit = 5,
 ): { emoji: string; count: number; users: UserUUID[] }[] {
     const grouped = new Map<string, UserUUID[]>();
@@ -62,8 +62,7 @@ export function resolve_asset_url(hostname: URL, is_electron: boolean, asset_pat
     if (/^(https?:|data:|blob:)/i.test(asset_path)) return asset_path;
     const normalized = asset_path.startsWith('/') ? asset_path : `/${asset_path}`;
     if (is_electron && hostname) {
-        const proto = hostname.protocol === 'wss:' ? 'https:' : 'http:';
-        return `${proto}//${hostname.host}${normalized}`;
+        return `https://${hostname.host}${normalized}`;
     }
     return normalized;
 }

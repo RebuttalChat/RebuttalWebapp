@@ -35,7 +35,7 @@ import type {
     v1_shared_upload,
     v1_shared_server_config,
     v1_shared_message_reference,
-    v1_reacts,
+    v1_shared_reacts,
     PeerUUID,
 } from 'rebuttal-protocol/iface/v1/shared.iface';
 import { stamp_video_content_by_mid } from './sdp_content';
@@ -97,6 +97,7 @@ export function create_client(connection_id: ConnUUID, app: RebuttalApp, hostnam
     const text_input = <HTMLInputElement>document.getElementById(connection_id + "-text-input");
     const text_input_form = <HTMLFormElement>document.getElementById(connection_id + "-text-input-form");
     const text_send_btn = <HTMLInputElement>document.getElementById(connection_id + "-text-send-btn");
+    const pending_spinner = <HTMLSpanElement>document.getElementById(connection_id + "-pending-spinner");
     const voice_record_btn = <HTMLButtonElement>document.getElementById(connection_id + "-voice-record-btn");
     const voice_record_bar = <HTMLDivElement>document.getElementById(connection_id + "-voice-record-bar");
     const voice_record_cancel = <HTMLButtonElement>document.getElementById(connection_id + "-voice-record-cancel");
@@ -148,6 +149,7 @@ export function create_client(connection_id: ConnUUID, app: RebuttalApp, hostnam
         last_sent_seen: new Map(),
         last_user_activity_at: Date.now(),
         pending_messages: new Map(),
+        active_upload_count: 0,
         pending_private_rooms: new Map(),
         pending_jump_ref: null,
         admin_private_rooms: [],
@@ -211,6 +213,7 @@ export function create_client(connection_id: ConnUUID, app: RebuttalApp, hostnam
             text_view,
             text_input,
             text_send_btn,
+            pending_spinner,
             voice_record_btn,
             voice_record_bar,
             voice_record_cancel,
@@ -666,6 +669,8 @@ export function create_client(connection_id: ConnUUID, app: RebuttalApp, hostnam
                 this.el.login_twofa.value = '';
 
                 this.peer_id = null;
+                this.pending_messages.clear();
+                this.update_pending_indicator();
                 this.current_voice = null;
                 this.close_connections();
                 this.set_current_voice_room(null);
@@ -1139,19 +1144,12 @@ export function create_client(connection_id: ConnUUID, app: RebuttalApp, hostnam
                                     message_attachments.style.display = 'flex';
 
                                     for (const att of message.attachment) {
-                                        const full_url = resolve_asset_url(this.hostname, is_electron, att.url);
-                                        const known_upload = this.uploads.find((u) => u.path === att.url);
-                                        const thumb_url = known_upload?.thumbnail
-                                            ? resolve_asset_url(this.hostname, is_electron, known_upload.thumbnail)
+                                        const full_url = resolve_asset_url(this.hostname, is_electron, att.path);
+                                        const thumb_url = att.thumbnail
+                                            ? resolve_asset_url(this.hostname, is_electron, att.thumbnail)
                                             : '';
-                                        const mime = att.type || '';
-                                        const raw_name = att.url.split('/').pop()?.split('?')[0] || 'Attachment';
-                                        let label = known_upload?.file_name || raw_name;
-                                        try {
-                                            label = known_upload?.file_name || decodeURIComponent(raw_name);
-                                        } catch {
-                                            /* keep raw_name */
-                                        }
+                                        const mime = att.mime_type;
+                                        const label = att.file_name || 'Attachment';
 
                                         if (mime.startsWith('image/')) {
                                             const img = document.createElement('img');
@@ -1195,7 +1193,7 @@ export function create_client(connection_id: ConnUUID, app: RebuttalApp, hostnam
 
                                             const badge = document.createElement('span');
                                             badge.className = 'message-attachment-play-badge';
-                                            const dur = format_media_duration(known_upload?.duration);
+                                            const dur = format_media_duration(att.duration);
                                             badge.textContent = dur ? `▶ ${dur}` : '▶';
                                             card.appendChild(badge);
 
@@ -1222,7 +1220,7 @@ export function create_client(connection_id: ConnUUID, app: RebuttalApp, hostnam
                                         } else if (mime.startsWith('audio/')) {
                                             let player = existing_players.get(full_url);
                                             if (!player) {
-                                                player = create_inline_audio_player(full_url, known_upload?.duration);
+                                                player = create_inline_audio_player(full_url, att.duration);
                                                 player.dataset.audioUrl = full_url;
                                             }
                                             message_attachments.appendChild(player);
@@ -2079,41 +2077,65 @@ export function create_client(connection_id: ConnUUID, app: RebuttalApp, hostnam
             });
         },
         async upload_file(file: File | Blob, file_name?: string): Promise<v1_shared_upload> {
-            const resolved_name = file_name || (file instanceof File ? file.name : "upload");
-            const user_id = this.get_user_uuid() ?? "";
-            const encoded_pass = btoa(
-                Array.from(new TextEncoder().encode(this.password ?? ""), (b) => String.fromCharCode(b)).join(""),
-            );
+            this.active_upload_count++;
+            this.update_pending_indicator();
+            try {
+                const resolved_name = file_name || (file instanceof File ? file.name : "upload");
+                const user_id = this.get_user_uuid() ?? "";
+                const encoded_pass = btoa(
+                    Array.from(new TextEncoder().encode(this.password ?? ""), (b) => String.fromCharCode(b)).join(""),
+                );
 
-            let upload_url = "/upload";
-            if (this.get_app().is_running_in_electron() && this.hostname) {
-                const base = new URL(this.hostname.href);
-                base.protocol = "https:";
-                base.pathname = "/upload";
-                base.search = "";
-                upload_url = base.toString();
+                let upload_url = "/upload";
+                if (this.get_app().is_running_in_electron() && this.hostname) {
+                    const base = new URL(this.hostname.href);
+                    base.protocol = "https:";
+                    base.pathname = "/upload";
+                    base.search = "";
+                    upload_url = base.toString();
+                }
+
+                const form = new FormData();
+                form.append("file", file, resolved_name);
+
+                const res = await fetch(upload_url, {
+                    method: "POST",
+                    headers: {
+                        "X-User-Id": user_id,
+                        "X-Conn-Id": this.session_conn_uuid,
+                        "X-Password": encoded_pass,
+                    },
+                    body: form,
+                });
+                if (!res.ok) {
+                    const detail = await res.text().catch(() => '');
+                    throw new Error(`Upload failed (${res.status}): ${detail}`);
+                }
+                return (await res.json()) as v1_shared_upload;
+            } finally {
+                this.active_upload_count = Math.max(0, this.active_upload_count - 1);
+                this.update_pending_indicator();
             }
-
-            const form = new FormData();
-            form.append("file", file, resolved_name);
-
-            const res = await fetch(upload_url, {
-                method: "POST",
-                headers: {
-                    "X-User-Id": user_id,
-                    "X-Conn-Id": this.session_conn_uuid,
-                    "X-Password": encoded_pass,
-                },
-                body: form,
-            });
-            if (!res.ok) {
-                const detail = await res.text().catch(() => '');
-                throw new Error(`Upload failed (${res.status}): ${detail}`);
+        },
+        update_pending_indicator() {
+            const el = this.el.pending_spinner;
+            if (!el) return;
+            const uploads = this.active_upload_count;
+            const messages = this.pending_messages.size;
+            const total = uploads + messages;
+            if (total === 0) {
+                el.style.display = 'none';
+                return;
             }
-            return (await res.json()) as v1_shared_upload;
+            const parts: string[] = [];
+            if (uploads > 0) parts.push(`${uploads} upload${uploads === 1 ? '' : 's'} pending`);
+            if (messages > 0) parts.push(`${messages} message${messages === 1 ? '' : 's'} pending`);
+            el.title = parts.join(', ');
+            el.style.display = 'inline-block';
         },
         on_message_receipt(req_id: string, ref?: v1_shared_message_reference) {
             this.pending_messages.delete(req_id);
+            this.update_pending_indicator();
             if (!ref) {
                 console.warn("Message refused by server for req_id:", req_id);
             }
@@ -2200,7 +2222,7 @@ export function create_client(connection_id: ConnUUID, app: RebuttalApp, hostnam
                 }
             });
         },
-        on_message_react(ref: v1_shared_message_reference, reacts: v1_reacts) {
+        on_message_react(ref: v1_shared_message_reference, reacts: v1_shared_reacts) {
             const room_segments = this.messages.get(ref.room_id);
             if (!room_segments) return;
             for (const seg of room_segments.values()) {
@@ -2850,14 +2872,20 @@ export function create_client(connection_id: ConnUUID, app: RebuttalApp, hostnam
             this.render_reply_queue();
 
             try {
+                console.log('[send_voice_note] Starting upload:', file.name);
                 const uploaded = await this.upload_file(file);
-                this.send.message(room.id, {
+                console.log('[send_voice_note] Upload finished, dispatching message:', uploaded.path);
+                const msg = {
                     text: '',
                     tags: [],
                     url: [],
-                    attachment: [{ type: uploaded.mime_type || file.type, url: uploaded.path }],
+                    attachment: [uploaded.path],
                     reply: replies,
-                });
+                };
+
+                const req_id = this.send.message(room.id, msg);
+                this.pending_messages.set(req_id, { room_id: room.id, message: msg });
+                this.update_pending_indicator();
             } catch (err) {
                 console.warn('Voice note upload failed:', err);
             }
@@ -2870,39 +2898,61 @@ export function create_client(connection_id: ConnUUID, app: RebuttalApp, hostnam
             const upload_files = [...this.cached_file_uploads];
 
             if (upload_files.length > 0) {
-                void Promise.all(
+                console.log(`[send_message] Starting upload of ${upload_files.length} file(s):`, upload_files.map((f) => f.name));
+                void Promise.allSettled(
                     upload_files.map(async (file) => {
-                        const fallback_mime = file.type || "application/octet-stream";
                         const uploaded = await this.upload_file(file);
-                        return {
-                            type: uploaded.mime_type || fallback_mime,
-                            url: uploaded.path,
-                        };
+                        return uploaded.path;
                     }),
-                )
-                    .then((attachments) => {
-                        this.send.message(room_id, {
+                ).then((results) => {
+                    console.log(`[send_message] Uploads finished (${results.length} settled)`);
+                    const attachments: string[] = [];
+                    const failed_files: File[] = [];
+
+                    results.forEach((res, idx) => {
+                        if (res.status === 'fulfilled') {
+                            attachments.push(res.value);
+                        } else {
+                            failed_files.push(upload_files[idx]);
+                            console.warn(`File upload failed (${upload_files[idx].name}):`, res.reason);
+                        }
+                    });
+
+                    const has_payload =
+                        attachments.length > 0 || text.trim().length > 0 || replies.length > 0;
+
+                    if (has_payload) {
+                        console.log('[send_message] Dispatching message with attachments:', attachments);
+                        const msg = {
                             text,
                             tags,
                             url: [],
                             attachment: attachments,
                             reply: replies,
-                        });
-                    })
-                    .catch((err) => {
-                        console.warn("File upload failed:", err);
-                    });
-            } else {
-                this.send.message(
-                    room_id,
-                    {
-                        text,
-                        tags,
-                        url: [],
-                        attachment: [],
-                        reply: replies,
+                        };
+                        const req_id = this.send.message(room_id, msg);
+                        this.pending_messages.set(req_id, { room_id, message: msg });
+                        this.update_pending_indicator();
                     }
-                );
+
+                    if (failed_files.length > 0) {
+                        if (!has_payload) {
+                            this.cached_file_uploads.push(...failed_files);
+                            this.render_upload_queue();
+                        }
+                    }
+                });
+            } else {
+                const msg = {
+                    text,
+                    tags,
+                    url: [],
+                    attachment: [],
+                    reply: replies,
+                };
+                const req_id = this.send.message(room_id, msg);
+                this.pending_messages.set(req_id, { room_id, message: msg });
+                this.update_pending_indicator();
             }
             rebuttal.el.text_input.value = '';
             rebuttal.cached_tags = [];
