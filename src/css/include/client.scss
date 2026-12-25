@@ -884,6 +884,29 @@
     }
 }
 
+@keyframes chatroom-pending-spin {
+    from {
+        transform: rotate(0deg);
+    }
+
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+.chatroompendingspinner {
+    display: inline-block;
+    flex-shrink: 0;
+    align-self: center;
+    width: 1rem;
+    height: 1rem;
+    margin: 0 4px;
+    border-radius: 50%;
+    border: 2px solid currentColor;
+    border-top-color: transparent;
+    box-sizing: border-box;
+    animation: chatroom-pending-spin 0.8s linear infinite;
+}
 
 .chatroominputdraganddropouter {
     display: flex;
