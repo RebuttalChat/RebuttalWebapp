@@ -1416,3 +1416,9 @@ canvas.blurcanvas {
     font-size: 1rem;
     line-height: 1.2;
 }
+
+.fullscreen-image {
+    max-width: 95vw;
+    max-height: 95vh;
+    object-fit: contain;
+}

@@ -18,6 +18,7 @@ import client_template_user_selector from '../templates/client-user-selector.htm
 import client_template_lobby from '../templates/voice-lobby.html';
 import client_template_lobby_user from '../templates/voice-lobby-user.html';
 import client_template_attachment_image from '../templates/client-attachment-image.html';
+import client_template_fullscreen_image from '../templates/client-fullscreen-image.html';
 import app_template_server_icon from '../templates/app_server_icon.html';
 import { drawBokehEffect, load } from '@tensorflow-models/body-pix';
 import * as tf from '@tensorflow/tfjs';
@@ -1159,12 +1160,10 @@ export function create_client(connection_id: ConnUUID, app: RebuttalApp, hostnam
                                             );
                                             img.onclick = (e: MouseEvent) => {
                                                 e.stopPropagation();
-                                                const fs_img = document.createElement('img');
-                                                fs_img.src = full_url;
-                                                fs_img.alt = label;
-                                                fs_img.style.maxWidth = '95vw';
-                                                fs_img.style.maxHeight = '95vh';
-                                                fs_img.style.objectFit = 'contain';
+                                                const fs_img = <HTMLImageElement>this.reconstitute(
+                                                    client_template_fullscreen_image,
+                                                    { src: full_url, label },
+                                                );
                                                 this.get_app().set_fullscreen_element(fs_img, {
                                                     type: FullscreenType.IMAGE,
                                                 });
