@@ -22,6 +22,7 @@ import client_template_fullscreen_image from '../templates/client-fullscreen-ima
 import client_template_fullscreen_video from '../templates/client-fullscreen-video.html';
 import client_template_attachment_file from '../templates/client-attachment-file.html';
 import client_template_dnd_item from '../templates/client-dnd-item.html';
+import client_template_reply_chip from '../templates/client-reply-chip.html';
 import app_template_server_icon from '../templates/app_server_icon.html';
 import { drawBokehEffect, load } from '@tensorflow-models/body-pix';
 import * as tf from '@tensorflow/tfjs';
@@ -1060,8 +1061,8 @@ export function create_client(connection_id: ConnUUID, app: RebuttalApp, hostnam
                                         for (const ref of replies) {
                                             const ref_room = this.get_room(ref.room_id);
                                             const cached_msg = this.find_cached_message(ref);
-                                            const chip = document.createElement('span');
-                                            chip.className = 'message-reply-ref';
+                                            let avatar_src = '';
+                                            let chip_label = `↪ #${ref_room ? ref_room.name : ref.room_id.slice(0, 6)} #${ref.idx}`;
 
                                             if (cached_msg) {
                                                 const ref_user = cached_msg.user_id
@@ -1070,13 +1071,9 @@ export function create_client(connection_id: ConnUUID, app: RebuttalApp, hostnam
                                                 const author_name = cached_msg.type === 'webhook'
                                                     ? (cached_msg.user_name || 'Webhook')
                                                     : (ref_user ? ref_user.name : '[deleted user]');
-                                                const avatar_src = cached_msg.type === 'webhook'
+                                                avatar_src = cached_msg.type === 'webhook'
                                                     ? (cached_msg.img || `img/${theme}/avatar.svg`)
                                                     : (ref_user?.avatar || `img/${theme}/avatar.svg`);
-
-                                                const avatar = document.createElement('img');
-                                                avatar.className = 'reply-ref-avatar';
-                                                avatar.src = avatar_src;
 
                                                 const snippet = cached_msg.text.length > 48
                                                     ? cached_msg.text.slice(0, 48).trimEnd() + '…'
@@ -1086,14 +1083,16 @@ export function create_client(connection_id: ConnUUID, app: RebuttalApp, hostnam
                                                     ? `↪ #${ref_room ? ref_room.name : ref.room_id.slice(0, 6)} `
                                                     : '↪ ';
 
-                                                const text_el = document.createElement('span');
-                                                text_el.textContent = `${prefix}${author_name}: ${snippet}`;
-
-                                                chip.append(avatar, text_el);
-                                            } else {
-                                                chip.textContent = `↪ #${ref_room ? ref_room.name : ref.room_id.slice(0, 6)} #${ref.idx}`;
+                                                chip_label = `${prefix}${author_name}: ${snippet}`;
                                             }
-                                            chip.title = 'Jump to referenced message';
+
+                                            const chip = this.reconstitute(client_template_reply_chip, {
+                                                avatar: avatar_src,
+                                                label: chip_label,
+                                            });
+                                            if (!avatar_src) {
+                                                chip.querySelector('.reply-ref-avatar')?.remove();
+                                            }
                                             chip.onclick = (e: MouseEvent) => {
                                                 e.stopPropagation();
                                                 this.jump_to_message(ref);
