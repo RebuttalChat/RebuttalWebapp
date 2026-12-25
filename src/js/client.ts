@@ -22,10 +22,12 @@ import client_template_fullscreen_image from '../templates/client-fullscreen-ima
 import client_template_fullscreen_video from '../templates/client-fullscreen-video.html';
 import client_template_attachment_file from '../templates/client-attachment-file.html';
 import client_template_reply_queue_pill from '../templates/client-reply-queue-pill.html';
+import client_template_seen_avatar from '../templates/client-seen-avatar.html';
 import client_template_seen_more from '../templates/client-seen-more.html';
 import client_template_dnd_item from '../templates/client-dnd-item.html';
 import client_template_reply_chip from '../templates/client-reply-chip.html';
 import app_template_server_icon from '../templates/app_server_icon.html';
+import client_template_react_pill from '../templates/client-react-pill.html';
 import { drawBokehEffect, load } from '@tensorflow-models/body-pix';
 import * as tf from '@tensorflow/tfjs';
 import { v4 as uuidv4 } from 'uuid';
@@ -1114,14 +1116,16 @@ export function create_client(connection_id: ConnUUID, app: RebuttalApp, hostnam
                                         message_reacts.style.display = 'flex';
                                         const my_id = this.get_user_uuid();
                                         for (const item of top_reacts) {
-                                            const pill = document.createElement('span');
-                                            pill.className = 'react-pill';
+                                            const pill = this.reconstitute(client_template_react_pill, {
+                                                emoji: item.emoji,
+                                                count: String(item.count),
+                                            });
                                             if (my_id && item.users.includes(my_id)) {
                                                 pill.classList.add('react-pill-mine');
                                             }
-                                            pill.textContent = `${item.emoji} ${item.count}`;
                                             message_reacts.appendChild(pill);
                                         }
+
                                         message_reacts.onclick = () => {
                                             this.window_mgr?.open_reactions_overview(message.reacts ?? {});
                                         };
