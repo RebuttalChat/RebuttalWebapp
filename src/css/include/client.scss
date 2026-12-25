@@ -1417,7 +1417,8 @@ canvas.blurcanvas {
     line-height: 1.2;
 }
 
-.fullscreen-image {
+.fullscreen-image,
+.fullscreen-video {
     max-width: 95vw;
     max-height: 95vh;
     object-fit: contain;
