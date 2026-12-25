@@ -143,7 +143,6 @@ export interface RebuttalApp {
     add_tab(element: HTMLImageElement): void,
     remove_tab(id: ConnUUID): void,
 
-    is_showing_popup(): boolean,
     is_showing_server_settings(): boolean,
     is_showing_client_settings(): boolean,
 
@@ -318,7 +317,7 @@ export interface RebuttalClient {
     get_server_url(): URL,
     get_user_uuid(): UserUUID | null,
     set_user_uuid(userid: UserUUID | null);
-    get_username(): string, // The friendly name of the user on this server
+    get_user_name(): string, // The friendly name of the user on this server
     get_login(): string, // Get the email address used to log the user in
     get_user_permissions(): string[], // List of permissions the server has told us we have
     set_user_permissions(permissions: string[]),
@@ -362,8 +361,6 @@ export interface RebuttalClient {
     on_message_receipt(req_id: string, ref?: v1_shared_message_reference): void,
     upload_file(file: File | Blob, file_name?: string): Promise<v1_shared_upload>,
 
-    is_showing_popup(): boolean,
-
     el: ClientHTML,
 
     hide_popups(): void,
@@ -388,7 +385,6 @@ export interface RebuttalClient {
     hang_up(),
     close_connections(),
 
-    populate_streams_in_voice_room(): void,
     replace_all_peer_media(): Promise<void>,
     replace_peer_media(peer_id: PeerUUID, in_answer?: boolean): Promise<void>,
 
@@ -579,7 +575,7 @@ export type RebuttalClientInternal = RebuttalClient & {
     has_perm(perm: string): boolean,
     reconstitute(template: string, values: ReconstituteValues): HTMLElement,
     get_or_reconstitute(id: string, template: string, values: ReconstituteValues): HTMLElement,
-    init: () => void,
+    init: (cred: ClientCredentials) => void,
     send_message: () => void,
     update_connection_overlay(user: UserUUID, pc?: RTCPeerConnection),
     populate_voice_lobby(room: v1_shared_room): void,
@@ -588,4 +584,11 @@ export type RebuttalClientInternal = RebuttalClient & {
     toggle_room_drawer(): void,
     toggle_user_drawer(): void,
     set_following_bottom(following: boolean, smooth?: boolean): void,
+    request_missing_segment(ref: v1_shared_message_reference): void,
+    highlight_target(ref: v1_shared_message_reference): void,
+    sync_video_role(peer_id: PeerUUID,
+        role: MediaContentRole,
+        track: MediaStreamTrack | null,
+        in_answer): Promise<void>,
+    replace_peer_media(peer_id: PeerUUID, in_answer?: boolean): Promise<void>,
 };

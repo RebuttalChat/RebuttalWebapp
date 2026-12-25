@@ -147,7 +147,7 @@ export function init_server_settings_ui(app: RebuttalApp, server_btn: HTMLElemen
 
             const name_inp = panel.querySelector<HTMLInputElement>('.server-account-name-input');
             const name_btn = panel.querySelector<HTMLButtonElement>('.server-account-name-btn');
-            if (name_inp) name_inp.value = client.get_username();
+            if (name_inp) name_inp.value = client.get_user_name();
             if (name_inp && name_btn) {
                 name_btn.onclick = () => {
                     const uid = client.get_user_uuid();

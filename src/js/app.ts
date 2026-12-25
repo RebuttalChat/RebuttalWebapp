@@ -230,13 +230,6 @@ export function create_app(no_init = false) {
         get_active_tab: function (): ConnUUID | null {
             return this.active_tab;
         },
-        is_showing_popup: function (): boolean {
-            return (
-                this.is_showing_client_settings() ||
-                this.is_showing_server_settings() ||
-                this.el.popup_custom_outer.style.display !== 'none'
-            );
-        },
         is_showing_server_settings: function (): boolean {
             const el = document.getElementById('popupserver');
             return el !== null && el.style.display !== 'none';
