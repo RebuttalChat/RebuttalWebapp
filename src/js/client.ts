@@ -19,6 +19,7 @@ import client_template_lobby from '../templates/voice-lobby.html';
 import client_template_lobby_user from '../templates/voice-lobby-user.html';
 import client_template_attachment_image from '../templates/client-attachment-image.html';
 import client_template_fullscreen_image from '../templates/client-fullscreen-image.html';
+import client_template_fullscreen_video from '../templates/client-fullscreen-video.html';
 import app_template_server_icon from '../templates/app_server_icon.html';
 import { drawBokehEffect, load } from '@tensorflow-models/body-pix';
 import * as tf from '@tensorflow/tfjs';
@@ -1198,13 +1199,10 @@ export function create_client(connection_id: ConnUUID, app: RebuttalApp, hostnam
 
                                             card.onclick = (e: MouseEvent) => {
                                                 e.stopPropagation();
-                                                const fs_video = document.createElement('video');
-                                                fs_video.src = full_url;
-                                                fs_video.controls = true;
-                                                fs_video.autoplay = true;
-                                                fs_video.playsInline = true;
-                                                fs_video.style.maxWidth = '95vw';
-                                                fs_video.style.maxHeight = '95vh';
+                                                const fs_video = <HTMLVideoElement>this.reconstitute(
+                                                    client_template_fullscreen_video,
+                                                    { src: full_url },
+                                                );
                                                 fs_video.onclick = (ev) => ev.stopPropagation();
                                                 this.get_app().set_fullscreen_element(fs_video, {
                                                     type: FullscreenType.IMAGE,
@@ -1215,6 +1213,7 @@ export function create_client(connection_id: ConnUUID, app: RebuttalApp, hostnam
                                                     },
                                                 });
                                             };
+
                                             message_attachments.appendChild(card);
                                         } else if (mime.startsWith('audio/')) {
                                             let player = existing_players.get(full_url);
