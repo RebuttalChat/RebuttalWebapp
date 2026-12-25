@@ -20,6 +20,8 @@ import client_template_lobby_user from '../templates/voice-lobby-user.html';
 import client_template_attachment_image from '../templates/client-attachment-image.html';
 import client_template_fullscreen_image from '../templates/client-fullscreen-image.html';
 import client_template_fullscreen_video from '../templates/client-fullscreen-video.html';
+import client_template_attachment_file from '../templates/client-attachment-file.html';
+import client_template_dnd_item from '../templates/client-dnd-item.html';
 import app_template_server_icon from '../templates/app_server_icon.html';
 import { drawBokehEffect, load } from '@tensorflow-models/body-pix';
 import * as tf from '@tensorflow/tfjs';
@@ -1223,16 +1225,14 @@ export function create_client(connection_id: ConnUUID, app: RebuttalApp, hostnam
                                             }
                                             message_attachments.appendChild(player);
                                         } else {
-
-                                            const link = document.createElement('a');
-                                            link.className = 'message-attachment-file';
-                                            link.href = full_url;
-                                            link.target = '_blank';
-                                            link.rel = 'noopener noreferrer';
-                                            link.textContent = `📎 ${label}`;
+                                            const link = <HTMLAnchorElement>this.reconstitute(
+                                                client_template_attachment_file,
+                                                { url: full_url, label },
+                                            );
                                             link.onclick = (e: MouseEvent) => e.stopPropagation();
                                             message_attachments.appendChild(link);
                                         }
+
                                     }
                                 };
 
@@ -2730,36 +2730,29 @@ export function create_client(connection_id: ConnUUID, app: RebuttalApp, hostnam
             }
             outer.style.display = 'flex';
             this.cached_file_uploads.forEach((file, index) => {
-                const item = document.createElement('div');
-                item.className = 'dnd-preview-item';
-                item.title = file.name;
+                const item = this.reconstitute(client_template_dnd_item, { name: file.name });
+                const img = item.querySelector<HTMLImageElement>('.dnd-preview-thumb');
+                const badge = item.querySelector<HTMLElement>('.dnd-preview-badge');
+                const remove_btn = item.querySelector<HTMLButtonElement>('.dnd-preview-remove');
 
                 if (file.type.startsWith('image/')) {
-                    const img = document.createElement('img');
-                    img.className = 'dnd-preview-thumb';
-                    img.alt = file.name;
-                    const obj_url = URL.createObjectURL(file);
-                    img.src = obj_url;
-                    img.onload = () => URL.revokeObjectURL(obj_url);
-                    item.appendChild(img);
+                    badge?.remove();
+                    if (img) {
+                        const obj_url = URL.createObjectURL(file);
+                        img.src = obj_url;
+                        img.onload = () => URL.revokeObjectURL(obj_url);
+                    }
                 } else {
-                    const badge = document.createElement('div');
-                    badge.className = 'dnd-preview-badge';
-                    badge.textContent = `${file.name}`;
-                    item.appendChild(badge);
+                    img?.remove();
                 }
 
-                const remove_btn = document.createElement('button');
-                remove_btn.type = 'button';
-                remove_btn.className = 'dnd-preview-remove';
-                remove_btn.textContent = '×';
-                remove_btn.title = `Remove ${file.name}`;
-                remove_btn.onclick = () => {
-                    this.cached_file_uploads.splice(index, 1);
-                    this.render_upload_queue();
-                };
+                if (remove_btn) {
+                    remove_btn.onclick = () => {
+                        this.cached_file_uploads.splice(index, 1);
+                        this.render_upload_queue();
+                    };
+                }
 
-                item.appendChild(remove_btn);
                 list.appendChild(item);
             });
         },
