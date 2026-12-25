@@ -3,8 +3,9 @@ import { MediaContentRole, RebuttalClientInternal } from "../types";
 
 export function get_local_video_roles_by_mid(this: RebuttalClientInternal, peer_id: PeerUUID, pc: RTCPeerConnection): Map<string, MediaContentRole> {
     const roles = new Map<string, MediaContentRole>();
-    const slots = this.local_video_transceivers.get(peer_id);
-    const remote_roles = this.remote_video_roles.get(peer_id);
+    const peer = this.peers.get(peer_id);
+    const slots = peer?.local_video_transceivers;
+    const remote_roles = peer?.remote_video_roles;
 
     for (const tr of pc.getTransceivers()) {
         const mid = tr.mid;

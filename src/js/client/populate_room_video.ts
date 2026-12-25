@@ -34,7 +34,7 @@ export function populate_room_video(this: RebuttalClientInternal, peer_id: PeerU
     const live_label = <HTMLDivElement>user_video.getElementsByClassName("videonamelabel")[1];
 
     const is_me = this.peer_is_me(peer_id);
-    const dev_state = this.remote_device_state.get(peer_id);
+    const dev_state = this.peers.get(peer_id)?.device_state;
     const local_live_track = this.get_app().get_local_live_stream()?.getVideoTracks()[0];
     const live_label_text = is_me
         ? (this.get_app().has_live_stream() ? (local_live_track?.label || "Screen Share") : null)

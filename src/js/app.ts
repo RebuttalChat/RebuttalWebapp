@@ -73,8 +73,11 @@ export function create_app(no_init = false) {
         active_tab: ConnUUID | null,
         allow_mic: boolean,
         allow_webcam: boolean,
+        available_mic: boolean,
+        available_webcam: boolean,
         allow_livestream_video: boolean,
         allow_livestream_audio: boolean,
+        refresh_device_availability: () => Promise<void>,
         speaker_suppressed: boolean,
         local_webcam_stream: MediaStream | null,
         local_live_stream: MediaStream | null,
@@ -116,6 +119,8 @@ export function create_app(no_init = false) {
         active_tab: null,
         allow_webcam: false,
         allow_mic: false,
+        available_mic: true,
+        available_webcam: true,
         allow_livestream_video: false,
         allow_livestream_audio: false,
         speaker_suppressed: false,
@@ -370,6 +375,25 @@ export function create_app(no_init = false) {
             this.close_livestream();
             this.update_device_state();
         },
+        async refresh_device_availability() {
+            if (!navigator.mediaDevices?.enumerateDevices) {
+                return;
+            }
+            try {
+                const devices = await navigator.mediaDevices.enumerateDevices();
+                this.available_mic = devices.some((d) => d.kind === 'audioinput');
+                this.available_webcam = devices.some((d) => d.kind === 'videoinput');
+                if (!this.available_mic) {
+                    this.allow_mic = false;
+                }
+                if (!this.available_webcam) {
+                    this.allow_webcam = false;
+                }
+                this.update_device_state();
+            } catch (err) {
+                console.warn('Unable to enumerate media devices:', err);
+            }
+        },
         ensure_device_permission() {
             if (!this.allow_webcam && !this.allow_mic) {
                 return;
@@ -414,21 +438,42 @@ export function create_app(no_init = false) {
                 .then((devices) => {
                     if (devices) console.log(devices);
                 })
-                .catch(err => {
+                .catch((err: unknown) => {
                     console.error("Failed to acquire media devices:", err);
+                    const is_not_found = err instanceof DOMException && err.name === 'NotFoundError';
                     if (needs_video) {
                         this.allow_webcam = false;
+                        if (is_not_found) {
+                            this.available_webcam = false;
+                        }
                         this.update_device_state();
                         if (needs_audio) {
                             this.ensure_device_permission();
                         }
                     } else if (needs_audio) {
                         this.allow_mic = false;
+                        if (is_not_found) {
+                            this.available_mic = false;
+                        }
                         this.update_device_state();
                     }
+                    void this.refresh_device_availability();
                 });
         },
         toggle_allow_mic() {
+            if (!this.available_mic && !this.allow_mic) {
+                void this.refresh_device_availability().then(() => {
+                    if (this.available_mic) {
+                        this.allow_mic = true;
+                        this.ensure_device_permission();
+                        this.update_device_state();
+                        for (const client of this.get_all_clients()) {
+                            void client.replace_all_peer_media();
+                        }
+                    }
+                });
+                return;
+            }
             this.allow_mic = !this.allow_mic;
             this.ensure_device_permission();
             this.update_device_state();
@@ -437,6 +482,16 @@ export function create_app(no_init = false) {
             }
         },
         toggle_allow_webcam() {
+            if (!this.available_webcam && !this.allow_webcam) {
+                void this.refresh_device_availability().then(() => {
+                    if (this.available_webcam) {
+                        this.allow_webcam = true;
+                        this.ensure_device_permission();
+                        this.update_device_state();
+                    }
+                });
+                return;
+            }
             this.allow_webcam = !this.allow_webcam;
             this.ensure_device_permission();
             this.update_device_state();
@@ -539,8 +594,15 @@ export function create_app(no_init = false) {
                 : Array.from(this.client_list.values()).some((c) => c.get_current_voice_room() !== null);
             const voice_display = in_voice ? '' : 'none';
 
-            this.el.toggle_mic_img.style.display = voice_display;
-            this.el.toggle_webcam_img.style.display = voice_display;
+            this.el.toggle_mic_img.classList.toggle('device-unavailable', !this.available_mic);
+            this.el.toggle_mic_img.title = this.available_mic
+                ? 'Toggle Microphone'
+                : 'No microphone detected';
+
+            this.el.toggle_webcam_img.classList.toggle('device-unavailable', !this.available_webcam);
+            this.el.toggle_webcam_img.title = this.available_webcam
+                ? 'Toggle Webcam'
+                : 'No camera detected';
             this.el.toggle_livestream_img.style.display = voice_display;
             this.el.hang_up_img.style.display = voice_display;
 
@@ -758,7 +820,10 @@ export function create_app(no_init = false) {
 
             // Add Server Form
             this.el.server_add_form.onsubmit = (e) => { return this.add_client(e) };
-
+            void this.refresh_device_availability();
+            navigator.mediaDevices?.addEventListener('devicechange', () => {
+                void this.refresh_device_availability();
+            });
             if (this.is_running_in_electron()) {
                 this.el.server_list.style.display = '';
                 this.set_active_tab(null);

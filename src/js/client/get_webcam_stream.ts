@@ -5,6 +5,5 @@ export function get_webcam_stream(this: RebuttalClientInternal, peer_id: PeerUUI
     if (this.peer_is_me(peer_id)) {
         return this.get_app().get_local_webcam_stream();
     }
-    const stream = this.webcam_streams.get(peer_id);
-    return stream ? stream : null;
+    return this.peers.get(peer_id)?.webcam_stream ?? null;
 };

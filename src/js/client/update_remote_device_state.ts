@@ -2,7 +2,7 @@ import { PeerUUID } from "rebuttal-protocol/iface/v1/shared.iface";
 import { RebuttalClientInternal } from "../types";
 
 export function update_remote_device_state(this: RebuttalClientInternal, peer_id: PeerUUID, state: { webcam: boolean; audio: boolean; livestream: string | null; talking: boolean }) {
-    this.remote_device_state.set(peer_id, state);
+    this.get_or_create_peer(peer_id).device_state = state;
 
     const video_pair = document.getElementById(this.connection_id + "-video-pair-" + peer_id);
     if (video_pair) {

@@ -10,7 +10,6 @@ import client_template from '../templates/client.html';
 
 import * as tf from '@tensorflow/tfjs';
 import type { ConnUUID } from 'rebuttal-protocol/iface/v0/shared.iface';
-import type { PeerUUID } from 'rebuttal-protocol/iface/v1/shared.iface';
 import { detect_device_descriptor, load_or_create_conn_uuid } from './client_helpers.ts';
 import { show_sign_up } from './client/show_sign_up.ts';
 import { show_app } from './client/show_app.ts';
@@ -140,6 +139,7 @@ import { perform_body_pix } from './client/perform_body_pix.ts';
 import { request_missing_segment } from './client/request_missing_segment.ts';
 import { highlight_target } from './client/highlight_target.ts';
 import { init } from './client/init.ts';
+import { get_or_create_peer } from './client/get_or_create_peer.ts';
 console.log('Using TensorFlow backend: ', tf.getBackend());
 export function create_client(connection_id: ConnUUID, app: RebuttalApp, hostname: URL, credentials: ClientCredentials) {
     const initial_conn_uuid = load_or_create_conn_uuid(hostname.origin, credentials.conn_uuid);
@@ -267,20 +267,16 @@ export function create_client(connection_id: ConnUUID, app: RebuttalApp, hostnam
         user_permissions: [],
         server_groups: {},
 
-        i_am_watching: [],
-        watching_me: [],
         last_chat_y_pos: 0,
         following_bottom: true,
         cached_file_uploads: [],
         active_voice_recording: null,
-        peer_connection: new Map(),
+        peers: new Map(),
         cached_tags: [],
         cached_replies: [],
         autocompleteing: false,
         autocompletestart: null,
         autocompleteselection: 0,
-        live_streams: new Map(),
-        webcam_streams: new Map(),
         window_mgr: null,
         hostname,
         username: credentials.username,
@@ -288,11 +284,6 @@ export function create_client(connection_id: ConnUUID, app: RebuttalApp, hostnam
         autoconnect: credentials.autoconnect,
         invite: credentials.invite,
         skip_scroll_calc: false,
-        pending_calls: new Set<PeerUUID>(),
-        pending_candidates: new Map(),
-        remote_video_roles: new Map(),
-        local_video_transceivers: new Map(),
-        remote_device_state: new Map(),
         el: {
             load_more_text,
             room_list,
@@ -431,6 +422,7 @@ export function create_client(connection_id: ConnUUID, app: RebuttalApp, hostnam
         get_webcam_stream,
         update_connection_overlay,
         start_call,
+        get_or_create_peer,
         get_peer_connection,
         get_connection_id,
         get_peer_id,

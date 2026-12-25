@@ -107,7 +107,8 @@ export function handle_message(client: RebuttalClientInternal,
             return;
         case "peer_device_state": {
             const { peer_id, webcam, audio, livestream, talking } = packet;
-            const prev = client.remote_device_state.get(peer_id);
+            const peer = client.peers.get(peer_id);
+            const prev = peer?.device_state;
             const was_live = (prev?.livestream ?? null) !== null;
             const is_live = livestream !== null;
 
@@ -124,7 +125,9 @@ export function handle_message(client: RebuttalClientInternal,
             }
 
             if (!is_live && was_live) {
-                client.live_streams.delete(peer_id);
+                if (peer) {
+                    peer.live_stream = undefined;
+                }
                 if (client.am_i_watching(peer_id)) {
                     client.set_watching(peer_id, false);
                 }
@@ -159,12 +162,11 @@ export function handle_message(client: RebuttalClientInternal,
         case "voice_session_ended": {
             client.set_current_voice_room(null);
             client.close_connections();
-            client.i_am_watching = [];
-            client.watching_me = [];
             client.get_app().play_sound('voiceleave');
             client.get_app().update_device_state();
             client.populate_room();
         }
+
             return;
         case "join_room": {
             const { peer_id, room_id } = packet;
@@ -211,9 +213,10 @@ export function handle_message(client: RebuttalClientInternal,
             const payload_typed = payload as Exclude<VideoPayload, string>;
 
             const flush_candidates = async (pc: RTCPeerConnection) => {
-                const queued = client.pending_candidates.get(from);
-                if (queued) {
-                    client.pending_candidates.delete(from);
+                const peer = client.peers.get(from);
+                if (peer && peer.pending_candidates.length > 0) {
+                    const queued = peer.pending_candidates;
+                    peer.pending_candidates = [];
                     for (const cand of queued) {
                         await pc.addIceCandidate(normalize_candidate(pc, cand))
                             .catch((e) => console.log("Queued ICE error:", e));
@@ -232,7 +235,7 @@ export function handle_message(client: RebuttalClientInternal,
                         }
                     }
                     const remote_roles = parse_video_content_by_mid(payload_typed.sdp ?? "");
-                    client.remote_video_roles.set(from, remote_roles);
+                    client.get_or_create_peer(from).remote_video_roles = remote_roles;
                     const handle_offer = async () => {
                         if (!pc) return;
                         if (pc.signalingState !== "stable") {
@@ -268,7 +271,7 @@ export function handle_message(client: RebuttalClientInternal,
                         return;
                     }
                     const remote_roles = parse_video_content_by_mid(payload_typed.sdp ?? "");
-                    client.remote_video_roles.set(from, remote_roles);
+                    client.get_or_create_peer(from).remote_video_roles = remote_roles;
 
                     pc.setRemoteDescription(new RTCSessionDescription(payload_typed))
                         .then(() => flush_candidates(pc))
@@ -280,9 +283,7 @@ export function handle_message(client: RebuttalClientInternal,
             } else if ('candidate' in payload_typed) {
                 const pc = client.get_peer_connection(from);
                 if (pc == undefined || pc.remoteDescription == null) {
-                    const queue = client.pending_candidates.get(from) ?? [];
-                    queue.push(payload_typed);
-                    client.pending_candidates.set(from, queue);
+                    client.get_or_create_peer(from).pending_candidates.push(payload_typed);
                     return;
                 }
                 pc.addIceCandidate(normalize_candidate(pc, payload_typed))

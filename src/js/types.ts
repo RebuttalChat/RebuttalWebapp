@@ -477,6 +477,25 @@ export interface Sender {
     leave_private_room: (room_id: RoomUUID, user_id: UserUUID) => void,
 }
 
+export interface PeerSession {
+    pc?: RTCPeerConnection;
+    pending_call: boolean;
+    pending_candidates: RTCIceCandidateInit[];
+    remote_video_roles: Map<string, MediaContentRole>;
+    local_video_transceivers: { main?: RTCRtpTransceiver; slides?: RTCRtpTransceiver };
+    device_state?: RemoteDeviceState;
+    live_stream?: MediaStream;
+    webcam_stream?: MediaStream;
+    i_am_watching: boolean;
+    watching_me: boolean;
+}
+
+export interface RoomState {
+    segments: Map<number, v1_shared_message_real[]>;
+    seen_by_user: Map<UserUUID, number>;
+    last_sent_seen?: number;
+}
+
 // A Super-type with extra storage. Used similar to private members in other languages
 export type RebuttalClientInternal = RebuttalClient & {
     app: RebuttalApp,
@@ -509,9 +528,7 @@ export type RebuttalClientInternal = RebuttalClient & {
     pending_auth_action: 'login' | 'signup' | null,
     pending_two_factor_secret: string | null,
     pending_two_factor_uri: string | null,
-    pending_candidates: Map<PeerUUID, RTCIceCandidateInit[]>,
     pending_jump_ref: v1_shared_message_reference | null,
-    pending_calls: Set<UserUUID>,
     devices: v1_shared_device_metadata[],
     uploads: v1_shared_upload[],
     server_config: v1_shared_server_config | null,
@@ -521,9 +538,7 @@ export type RebuttalClientInternal = RebuttalClient & {
     user_email: string,
     user_permissions: string[],
     server_groups: v1_shared_groups_list,
-    i_am_watching: PeerUUID[],
-    watching_me: PeerUUID[],
-    peer_connection: Map<PeerUUID, RTCPeerConnection>,
+    peers: Map<PeerUUID, PeerSession>,
     last_chat_y_pos: number,
     following_bottom: boolean,
     cached_file_uploads: File[],
@@ -533,12 +548,7 @@ export type RebuttalClientInternal = RebuttalClient & {
     autocompleteing: boolean,
     autocompletestart: number | null,
     autocompleteselection: number,
-    live_streams: Map<PeerUUID, MediaStream>,
-    webcam_streams: Map<PeerUUID, MediaStream>,
     skip_scroll_calc: boolean,
-    remote_video_roles: Map<UserUUID, Map<string, MediaContentRole>>,
-    local_video_transceivers: Map<PeerUUID, { main?: RTCRtpTransceiver; slides?: RTCRtpTransceiver }>,
-    remote_device_state: Map<PeerUUID, RemoteDeviceState>
     window_mgr: WindowManager | null,
     seen_state: Map<RoomUUID, Map<UserUUID, number>>,
     pending_messages: Map<string, { room_id: RoomUUID, message: v1_shared_message_ephemeral }>,
@@ -589,6 +599,7 @@ export type RebuttalClientInternal = RebuttalClient & {
     sync_video_role(peer_id: PeerUUID,
         role: MediaContentRole,
         track: MediaStreamTrack | null,
-        in_answer): Promise<void>,
+        in_answer?: boolean): Promise<void>,
     replace_peer_media(peer_id: PeerUUID, in_answer?: boolean): Promise<void>,
+    get_or_create_peer(peer_id: PeerUUID): PeerSession,
 };

@@ -6,11 +6,11 @@ export function create_peer_connection(this: RebuttalClientInternal, peer_id: Pe
     if (!this.peer_id) {
         throw new Error("Cannot create peers without knowing our Peer ID");
     }
-    const peer = this.peer_connection.get(peer_id);
     if (this.peer_is_me(peer_id)) {
         throw new Error("That's us.");
     }
-    if (peer != undefined) {
+    const session = this.get_or_create_peer(peer_id);
+    if (session.pc != undefined) {
         return;
     }
     const pc = new RTCPeerConnection({
@@ -24,7 +24,7 @@ export function create_peer_connection(this: RebuttalClientInternal, peer_id: Pe
             }
         ]
     });
-    this.local_video_transceivers.set(peer_id, {});
+    session.local_video_transceivers = {};
 
     pc.onicecandidate = (event) => {
         console.log("onicecandidate");
@@ -38,10 +38,10 @@ export function create_peer_connection(this: RebuttalClientInternal, peer_id: Pe
         const ele2 = <HTMLVideoElement>document.getElementById(this.connection_id + '-live-' + peer_id);
 
         if (event.track.kind === 'audio') {
-            let webcam_stream = this.webcam_streams.get(peer_id);
+            let webcam_stream = session.webcam_stream;
             if (!webcam_stream) {
                 webcam_stream = new MediaStream();
-                this.webcam_streams.set(peer_id, webcam_stream);
+                session.webcam_stream = webcam_stream;
             }
             if (!webcam_stream.getAudioTracks().includes(event.track)) {
                 webcam_stream.addTrack(event.track);
@@ -54,19 +54,19 @@ export function create_peer_connection(this: RebuttalClientInternal, peer_id: Pe
 
         if (event.track.kind === 'video') {
             const mid = event.transceiver?.mid ?? "";
-            const role = this.remote_video_roles.get(peer_id)?.get(mid) ?? "main";
+            const role = session.remote_video_roles.get(mid) ?? "main";
 
             if (role === "slides") {
                 const live_stream = new MediaStream([event.track]);
-                this.live_streams.set(peer_id, live_stream);
+                session.live_stream = live_stream;
                 if (ele2) {
                     ele2.srcObject = live_stream;
                 }
             } else {
-                let webcam_stream = this.webcam_streams.get(peer_id);
+                let webcam_stream = session.webcam_stream;
                 if (!webcam_stream) {
                     webcam_stream = new MediaStream();
-                    this.webcam_streams.set(peer_id, webcam_stream);
+                    session.webcam_stream = webcam_stream;
                 }
                 for (const old of webcam_stream.getVideoTracks()) {
                     webcam_stream.removeTrack(old);
@@ -82,7 +82,7 @@ export function create_peer_connection(this: RebuttalClientInternal, peer_id: Pe
 
     pc.oniceconnectionstatechange = () => {
         console.log("oniceconnectionstatechange");
-        const current = this.peer_connection.get(peer_id);
+        const current = this.peers.get(peer_id)?.pc;
         if (!current) return;
         if (current.iceConnectionState === 'failed') {
             this.restart_stream(peer_id);
@@ -121,12 +121,12 @@ export function create_peer_connection(this: RebuttalClientInternal, peer_id: Pe
             .catch((e) => console.log("Failed to offer call " + e));
     };
 
-    this.peer_connection.set(peer_id, pc);
+    session.pc = pc;
 
     if (this.peer_id > peer_id) {
         pc.addTransceiver("audio", { direction: "sendrecv" });
         const main_tr = pc.addTransceiver("video", { direction: "sendrecv" });
-        this.local_video_transceivers.set(peer_id, { main: main_tr });
+        session.local_video_transceivers = { main: main_tr };
         void this.replace_peer_media(peer_id);
     }
 };
