@@ -8,14 +8,14 @@ export async function sync_video_role(
     track: MediaStreamTrack | null,
     in_answer = false,
 ): Promise<void> {
-    const pc = this.peer_connection.get(peer_id);
-    if (!pc || !this.peer_id) {
+    const peer = this.peers.get(peer_id);
+    const pc = peer?.pc;
+    if (!peer || !pc || !this.peer_id) {
         return;
     }
     const is_polite = this.peer_id < peer_id;
     const was_ready = pc.remoteDescription != null;
-    const slots = this.local_video_transceivers.get(peer_id) ?? {};
-    this.local_video_transceivers.set(peer_id, slots);
+    const slots = peer.local_video_transceivers;
     let tr = slots[role];
 
     const want_send = track != null;

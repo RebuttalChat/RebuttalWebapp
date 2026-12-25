@@ -3,11 +3,11 @@ import { MediaContentRole, RebuttalClientInternal } from "../types";
 import { stamp_video_content_by_mid } from '../sdp_content';
 
 export async function ensure_impolite_video_transceiver(this: RebuttalClientInternal, peer_id: PeerUUID, role: MediaContentRole, remote_requested: boolean) {
-    const pc = this.peer_connection.get(peer_id);
-    if (!pc || !this.peer_id || this.peer_id < peer_id) return;
+    const peer = this.peers.get(peer_id);
+    const pc = peer?.pc;
+    if (!peer || !pc || !this.peer_id || this.peer_id < peer_id) return;
 
-    const slots = this.local_video_transceivers.get(peer_id) ?? {};
-    this.local_video_transceivers.set(peer_id, slots);
+    const slots = peer.local_video_transceivers;
 
     let tr = slots[role];
 

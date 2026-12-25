@@ -182,3 +182,9 @@ input[type=submit]:hover,
 input[type=reset]:hover {
     background-color: theme.$hover;
 }
+
+.device-unavailable {
+    opacity: 0.4;
+    filter: grayscale(100%);
+    cursor: not-allowed;
+}

@@ -2,15 +2,15 @@ import { PeerUUID } from "rebuttal-protocol/iface/v1/shared.iface";
 import { RebuttalClientInternal } from "../types";
 
 export async function replace_peer_media(this: RebuttalClientInternal, peer_id: PeerUUID, in_answer = false): Promise<void> {
-    const pc = this.peer_connection.get(peer_id);
-    if (!pc || !this.peer_id) {
+    const peer = this.peers.get(peer_id);
+    const pc = peer?.pc;
+    if (!peer || !pc || !this.peer_id) {
         return;
     }
     const is_polite = this.peer_id < peer_id;
     const was_ready = pc.remoteDescription != null;
-    const slots = this.local_video_transceivers.get(peer_id) ?? {};
-    this.local_video_transceivers.set(peer_id, slots);
-    const remote_roles = this.remote_video_roles.get(peer_id);
+    const slots = peer.local_video_transceivers;
+    const remote_roles = peer.remote_video_roles;
 
     for (const tr of pc.getTransceivers()) {
         if (!tr.mid) continue;
