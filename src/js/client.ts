@@ -21,6 +21,8 @@ import client_template_attachment_image from '../templates/client-attachment-ima
 import client_template_fullscreen_image from '../templates/client-fullscreen-image.html';
 import client_template_fullscreen_video from '../templates/client-fullscreen-video.html';
 import client_template_attachment_file from '../templates/client-attachment-file.html';
+import client_template_reply_queue_pill from '../templates/client-reply-queue-pill.html';
+import client_template_seen_more from '../templates/client-seen-more.html';
 import client_template_dnd_item from '../templates/client-dnd-item.html';
 import client_template_reply_chip from '../templates/client-reply-chip.html';
 import app_template_server_icon from '../templates/app_server_icon.html';
@@ -1008,10 +1010,10 @@ export function create_client(connection_id: ConnUUID, app: RebuttalApp, hostnam
                                             const u = this.get_user_by_uuid(uid);
                                             const uname = u ? u.name : '[deleted user]';
                                             seen_names.push(uname);
-                                            const img = document.createElement('img');
-                                            img.className = 'seen-avatar';
-                                            img.title = `Seen by ${uname}`;
-                                            img.src = u?.avatar ? u.avatar : `img/${theme}/avatar.svg`;
+                                            const img = this.reconstitute(client_template_seen_avatar, {
+                                                src: u?.avatar ? u.avatar : `img/${theme}/avatar.svg`,
+                                                title: `Seen by ${uname}`,
+                                            });
                                             message_seen.appendChild(img);
                                         }
 
@@ -1019,10 +1021,10 @@ export function create_client(connection_id: ConnUUID, app: RebuttalApp, hostnam
                                             const extra_names = seen_users
                                                 .slice(max_seen_avatars)
                                                 .map((uid) => this.get_user_by_uuid(uid)?.name ?? '[deleted user]');
-                                            const tag = document.createElement('span');
-                                            tag.className = 'seen-more-tag';
-                                            tag.textContent = `+${overflow}`;
-                                            tag.title = `Seen by ${[...seen_names, ...extra_names].join(', ')}`;
+                                            const tag = this.reconstitute(client_template_seen_more, {
+                                                count: String(overflow),
+                                                title: `Seen by ${[...seen_names, ...extra_names].join(', ')}`,
+                                            });
                                             message_seen.appendChild(tag);
                                         }
                                     } else {
@@ -2768,10 +2770,9 @@ export function create_client(connection_id: ConnUUID, app: RebuttalApp, hostnam
             for (const ref of this.cached_replies) {
                 const room = this.get_room(ref.room_id);
                 const cached_msg = this.find_cached_message(ref);
-                const pill = document.createElement('span');
-                pill.className = 'reply-queue-pill';
+                let avatar_src = '';
+                let label_text = `↪ #${room ? room.name : ref.room_id.slice(0, 6)} #${ref.idx}`;
 
-                const label = document.createElement('span');
                 if (cached_msg) {
                     const ref_user = cached_msg.user_id
                         ? this.get_user_by_uuid(cached_msg.user_id)
@@ -2779,32 +2780,31 @@ export function create_client(connection_id: ConnUUID, app: RebuttalApp, hostnam
                     const author_name = cached_msg.type === 'webhook'
                         ? (cached_msg.user_name || 'Webhook')
                         : (ref_user ? ref_user.name : '[deleted user]');
-                    const avatar_src = cached_msg.type === 'webhook'
+                    avatar_src = cached_msg.type === 'webhook'
                         ? (cached_msg.img || `img/${theme}/avatar.svg`)
                         : (ref_user?.avatar || `img/${theme}/avatar.svg`);
-
-                    const avatar = document.createElement('img');
-                    avatar.className = 'reply-ref-avatar';
-                    avatar.src = avatar_src;
-                    pill.appendChild(avatar);
 
                     const snippet = cached_msg.text.length > 36
                         ? cached_msg.text.slice(0, 36).trimEnd() + '…'
                         : (cached_msg.text || '[attachment]');
-                    label.textContent = `#${room ? room.name : ref.room_id.slice(0, 6)} · ${author_name}: ${snippet}`;
-                } else {
-                    label.textContent = `↪ #${room ? room.name : ref.room_id.slice(0, 6)} #${ref.idx}`;
+                    label_text = `#${room ? room.name : ref.room_id.slice(0, 6)} · ${author_name}: ${snippet}`;
                 }
 
-                const remove_btn = document.createElement('button');
-                remove_btn.type = 'button';
-                remove_btn.className = 'reply-queue-remove';
-                remove_btn.textContent = '×';
-                remove_btn.onclick = () => this.remove_reply_reference(ref);
+                const pill = this.reconstitute(client_template_reply_queue_pill, {
+                    avatar: avatar_src,
+                    label: label_text,
+                });
+                if (!avatar_src) {
+                    pill.querySelector('.reply-ref-avatar')?.remove();
+                }
+                const remove_btn = pill.querySelector<HTMLButtonElement>('.reply-queue-remove');
+                if (remove_btn) {
+                    remove_btn.onclick = () => this.remove_reply_reference(ref);
+                }
 
-                pill.append(label, remove_btn);
                 bar.appendChild(pill);
             }
+
 
         },
         async begin_voice_note() {
