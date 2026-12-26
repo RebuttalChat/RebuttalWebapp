@@ -65,11 +65,12 @@ export function populate_room(this: RebuttalClientInternal) {
         this.el.voice_view.style.display = 'none';
         this.el.text_view.style.display = '';
         this.el.text_input_form.style.display = '';
-        const curent_view_messages = this.messages.get(this.current_view);
+        const current_room_state = this.rooms.get(this.current_view);
+        const curent_view_messages = current_room_state?.segments;
         if (curent_view_messages !== undefined) {
             const max_seen_avatars = 5;
             const me = this.get_user_uuid();
-            const room_seen = this.seen_state.get(this.current_view);
+            const room_seen = current_room_state?.seen_by_user;
             const users_by_seen_idx = new Map<number, UserUUID[]>();
             if (room_seen) {
                 for (const [uid, seen_idx] of room_seen.entries()) {
@@ -80,6 +81,8 @@ export function populate_room(this: RebuttalClientInternal) {
                 }
             }
 
+            const theme = this.get_app().get_settings().get_theme();
+            const hide_dup_name = this.get_app().get_settings().get_hide_duplicate_name();
             let previous_user_uuid: UserUUID | null = null;
             const sorted_segment_keys = [...curent_view_messages.keys()].sort((a, b) => a - b);
             for (const segment_key of sorted_segment_keys) {
@@ -98,6 +101,46 @@ export function populate_room(this: RebuttalClientInternal) {
                             client_template_text_message,
                             { messageid: `${this.current_view}-${msg_idx}` },
                         );
+
+                        const seen_users = users_by_seen_idx.get(msg_idx) ?? [];
+                        const replies = message.reply ?? [];
+                        const reply_sig = replies.map((ref) => {
+                            const cm = this.find_cached_message(ref);
+                            const ru = cm?.user_id ? this.get_user_by_uuid(cm.user_id) : null;
+                            return [ref.room_id, ref.idx, cm?.text ?? '', cm?.user_name ?? '', cm?.img ?? '', ru?.name ?? '', ru?.avatar ?? ''];
+                        });
+                        const user = message.user_id ? this.get_user_by_uuid(message.user_id) : null;
+                        const display_name = message.user_id
+                            ? (user ? user.name : '[deleted user]')
+                            : (message.user_name || 'System');
+                        const avatar_url = message.user_id
+                            ? (user?.avatar ?? null)
+                            : (message.img ?? null);
+                        const hide_sender = Boolean(hide_dup_name && message.user_id && previous_user_uuid === message.user_id);
+
+                        const render_sig = JSON.stringify({
+                            theme,
+                            me,
+                            type: message.type,
+                            user_id: message.user_id ?? null,
+                            display_name,
+                            avatar_url,
+                            hide_sender,
+                            tags: message.tags ?? [],
+                            text: 'text' in message ? message.text : '',
+                            url: message.url,
+                            attachment: message.attachment ?? [],
+                            reacts: message.reacts ?? {},
+                            seen_users,
+                            reply_sig,
+                        });
+
+                        if (message_div.dataset.renderSig === render_sig) {
+                            segment_div.append(message_div);
+                            previous_user_uuid = message.user_id ?? null;
+                            continue;
+                        }
+                        message_div.dataset.renderSig = render_sig;
                         message_div.classList.toggle('message-even', msg_idx % 2 === 0);
                         const message_user_text = <HTMLElement>message_div.getElementsByClassName('messageusertext')[0];
                         const message_user_image = <HTMLImageElement>message_div.getElementsByClassName('messageavatar')[0];
@@ -355,74 +398,30 @@ export function populate_room(this: RebuttalClientInternal) {
                             }
                         };
 
-                        if (message.type === 'webhook') {
-                            message_user_text.textContent = (message.user_name || 'Webhook') + ':';
-                            if (message.img) {
-                                message_user_image.src = message.img;
-                                delete message_user_image.dataset.src;
-                            } else {
-                                message_user_image.src = 'img/' + this.get_app().get_settings().get_theme() + '/avatar.svg';
-                                message_user_image.dataset.src = 'avatar.svg';
-                            }
+                        message_div.classList.toggle('tagged', Boolean(message.tags && me && message.tags.includes(me)));
+                        if (avatar_url) {
+                            message_user_image.src = avatar_url;
+                            delete message_user_image.dataset.src;
+                        } else {
+                            message_user_image.src = 'img/' + theme + '/avatar.svg';
+                            message_user_image.dataset.src = 'avatar.svg';
+                        }
+                        message_user_text.textContent = display_name + ':';
+                        if ('text' in message) {
                             message_message.innerHTML = this.get_app().get_parser().parse(message.text).innerHTML;
                             bind_message_context_menu(this, message_div, message);
-
-                            if (first_url) {
-                                message_url.setAttribute('href', first_url);
-                                message_url.textContent = first_url;
-                                message_url.style.display = '';
-                                message_message.onclick = () => window.open(first_url, '_blank')?.focus();
-                            } else {
-                                message_url.style.display = 'none';
-                                message_message.onclick = null;
-                            }
-                            render_attachments();
-
-                            if (this.get_app().get_settings().get_hide_duplicate_name()) {
-                                message_user_text.style.opacity = '';
-                                message_user_image.style.opacity = '';
-                                previous_user_uuid = null;
-                            }
-                        } else {
-                            if (!message.user_id) {
-                                message_message.textContent = 'Message has no user';
-                                continue;
-                            }
-                            const user = this.get_user_by_uuid(message.user_id);
-                            const username = user ? user.name : '[deleted user]';
-                            const me = this.get_user_uuid();
-                            if (message.tags && me && message.tags.includes(me)) {
-                                message_div.classList.add('tagged');
-                            }
-                            if (user && user.avatar) {
-                                message_user_image.src = user.avatar;
-                            } else {
-                                // Use theme-specific avatar
-                                message_user_image.src = 'img/' + this.get_app().get_settings().get_theme() + '/avatar.svg';
-                                message_user_image.dataset.src = 'avatar.svg';
-                            }
-                            message_user_text.textContent = username + ":";
-                            if ('text' in message) {
-                                message_message.innerHTML = this.get_app().get_parser().parse(message.text).innerHTML;
-                                bind_message_context_menu(this, message_div, message);
-                            }
-                            if (first_url) {
-                                message_url.setAttribute('href', first_url);
-                                message_url.textContent = first_url;
-                                message_url.style.display = '';
-                            } else {
-                                message_url.style.display = 'none';
-                            }
-                            render_attachments();
-                            if (this.get_app().get_settings().get_hide_duplicate_name()) {
-                                const hide_sender = previous_user_uuid === message.user_id;
-                                message_user_text.style.opacity = hide_sender ? "0.0" : "";
-                                message_user_image.style.opacity = hide_sender ? "0.0" : "";
-                                previous_user_uuid = message.user_id;
-                            }
                         }
-
-
+                        if (first_url) {
+                            message_url.setAttribute('href', first_url);
+                            message_url.textContent = first_url;
+                            message_url.style.display = '';
+                        } else {
+                            message_url.style.display = 'none';
+                        }
+                        render_attachments();
+                        message_user_text.style.opacity = hide_sender ? '0.0' : '';
+                        message_user_image.style.opacity = hide_sender ? '0.0' : '';
+                        previous_user_uuid = message.user_id ?? null;
                     }
                 }
 
@@ -437,10 +436,11 @@ export function populate_room(this: RebuttalClientInternal) {
                     this.load_more_text();
                 }
             }
+            const scroller = this.el.text_chat_scroller;
             // Only auto-scroll if the user is actively following the bottom of the room.
             if (this.following_bottom) {
-                this.el.text_chat_scroller.scrollTo({
-                    top: this.el.text_chat_scroller.scrollHeight,
+                scroller.scrollTo({
+                    top: scroller.scrollHeight,
                     behavior: 'smooth',
                 });
             }

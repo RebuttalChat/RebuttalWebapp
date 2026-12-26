@@ -4,7 +4,7 @@ export function load_more_text(this: RebuttalClientInternal) {
     if (this.current_view == null) {
         return;
     }
-    if (!this.messages.has(this.current_view)) {
+    if (!this.rooms.has(this.current_view)) {
         console.log("We currently have no room.");
         return;
     }
