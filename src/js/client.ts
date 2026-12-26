@@ -140,6 +140,7 @@ import { request_missing_segment } from './client/request_missing_segment.ts';
 import { highlight_target } from './client/highlight_target.ts';
 import { init } from './client/init.ts';
 import { get_or_create_peer } from './client/get_or_create_peer.ts';
+import { get_or_create_room } from './client/get_or_create_room.ts';
 console.log('Using TensorFlow backend: ', tf.getBackend());
 export function create_client(connection_id: ConnUUID, app: RebuttalApp, hostname: URL, credentials: ClientCredentials) {
     const initial_conn_uuid = load_or_create_conn_uuid(hostname.origin, credentials.conn_uuid);
@@ -232,9 +233,7 @@ export function create_client(connection_id: ConnUUID, app: RebuttalApp, hostnam
         ws: null,
         user_list: [],
         room_list: [],
-        messages: new Map(),
-        seen_state: new Map(),
-        last_sent_seen: new Map(),
+        rooms: new Map(),
         last_user_activity_at: Date.now(),
         pending_messages: new Map(),
         active_upload_count: 0,
@@ -481,6 +480,7 @@ export function create_client(connection_id: ConnUUID, app: RebuttalApp, hostnam
         request_missing_segment,
         highlight_target,
         init,
+        get_or_create_room,
     };
 
     rebuttal.init(credentials);

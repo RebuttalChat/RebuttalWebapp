@@ -508,8 +508,7 @@ export type RebuttalClientInternal = RebuttalClient & {
     invite: string | undefined,
     user_list: v1_shared_user[],
     room_list: v1_shared_room[],
-    messages: Map<RoomUUID, Map<number, v1_shared_message_real[]>>,
-    last_sent_seen: Map<RoomUUID, number>,
+    rooms: Map<RoomUUID, RoomState>,
     last_user_activity_at: number,
     get_highest_visible_idx(): number | null,
     flush_seen_for_current_view(): void,
@@ -550,7 +549,6 @@ export type RebuttalClientInternal = RebuttalClient & {
     autocompleteselection: number,
     skip_scroll_calc: boolean,
     window_mgr: WindowManager | null,
-    seen_state: Map<RoomUUID, Map<UserUUID, number>>,
     pending_messages: Map<string, { room_id: RoomUUID, message: v1_shared_message_ephemeral }>,
     active_upload_count: number,
     update_pending_indicator(): void,
@@ -602,4 +600,5 @@ export type RebuttalClientInternal = RebuttalClient & {
         in_answer?: boolean): Promise<void>,
     replace_peer_media(peer_id: PeerUUID, in_answer?: boolean): Promise<void>,
     get_or_create_peer(peer_id: PeerUUID): PeerSession,
+    get_or_create_room(room_id: RoomUUID): RoomState,
 };

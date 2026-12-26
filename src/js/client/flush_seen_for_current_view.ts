@@ -9,9 +9,8 @@ export function flush_seen_for_current_view(this: RebuttalClientInternal) {
     const highest_idx = this.get_highest_visible_idx();
     if (highest_idx === null) return;
 
-    const prev_sent = this.last_sent_seen.get(this.current_view);
-    if (prev_sent !== undefined && highest_idx <= prev_sent) return;
-
-    this.last_sent_seen.set(this.current_view, highest_idx);
+    const room = this.get_or_create_room(this.current_view);
+    if (room.last_sent_seen !== undefined && highest_idx <= room.last_sent_seen) return;
+    room.last_sent_seen = highest_idx;
     this.send.seen({ room_id: this.current_view, idx: highest_idx });
 };
