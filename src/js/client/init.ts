@@ -66,12 +66,32 @@ export function init(this: RebuttalClientInternal, credentials: ClientCredential
     this.el.scroll_bottom_btn.onclick = () => {
         this.set_following_bottom(true, true);
     };
-    new ResizeObserver(entries => {
-        entries.forEach(() => {
-            if (scroller.clientHeight === 0 || !this.following_bottom) { return; }
-            scroller.scrollTo(0, scroller.scrollHeight);
-        });
-    }).observe(this.el.text_chat_scroller);
+    const pin_to_bottom = () => {
+        if (scroller.clientHeight === 0 || !this.following_bottom) { return; }
+        scroller.scrollTop = scroller.scrollHeight;
+    };
+
+    const content_resize_observer = new ResizeObserver(pin_to_bottom);
+    content_resize_observer.observe(scroller);
+    for (const child of scroller.children) {
+        content_resize_observer.observe(child);
+    }
+
+    new MutationObserver((mutations) => {
+        for (const mutation of mutations) {
+            for (const node of mutation.addedNodes) {
+                if (node instanceof Element) {
+                    content_resize_observer.observe(node);
+                }
+            }
+            for (const node of mutation.removedNodes) {
+                if (node instanceof Element) {
+                    content_resize_observer.unobserve(node);
+                }
+            }
+        }
+        pin_to_bottom();
+    }).observe(scroller, { childList: true });
 
     const break_follow_on_user_scroll = () => {
         if (this.following_bottom) {
