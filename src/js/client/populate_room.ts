@@ -21,6 +21,7 @@ export function populate_room(this: RebuttalClientInternal) {
         // this.el.core_view.replaceChildren();
         return;
     }
+    const is_electron = this.get_app().is_running_in_electron();
     const room = this.get_current_view();
     const voiceroom = this.get_current_voice_room();
     if (!room) {
@@ -113,9 +114,13 @@ export function populate_room(this: RebuttalClientInternal) {
                         const display_name = message.user_id
                             ? (user ? user.name : '[deleted user]')
                             : (message.user_name || 'System');
-                        const avatar_url = message.user_id
+                        const raw_avatar = message.user_id
                             ? (user?.avatar ?? null)
                             : (message.img ?? null);
+                        const avatar_url = raw_avatar
+                            ? resolve_asset_url(this.hostname, this.get_app().is_running_in_electron(), raw_avatar)
+                            : null;
+
                         const hide_sender = Boolean(hide_dup_name && message.user_id && previous_user_uuid === message.user_id);
 
                         const render_sig = JSON.stringify({
@@ -170,7 +175,9 @@ export function populate_room(this: RebuttalClientInternal) {
                                     const uname = u ? u.name : '[deleted user]';
                                     seen_names.push(uname);
                                     const img = this.reconstitute(client_template_seen_avatar, {
-                                        src: u?.avatar ? u.avatar : `img/${theme}/avatar.svg`,
+                                        src: u?.avatar
+                                            ? resolve_asset_url(this.hostname, is_electron, u.avatar)
+                                            : `img/${theme}/avatar.svg`,
                                         title: `Seen by ${uname}`,
                                     });
                                     message_seen.appendChild(img);
@@ -233,8 +240,8 @@ export function populate_room(this: RebuttalClientInternal) {
                                             ? (cached_msg.user_name || 'Webhook')
                                             : (ref_user ? ref_user.name : '[deleted user]');
                                         avatar_src = cached_msg.type === 'webhook'
-                                            ? (cached_msg.img || `img/${theme}/avatar.svg`)
-                                            : (ref_user?.avatar || `img/${theme}/avatar.svg`);
+                                            ? (cached_msg.img ? resolve_asset_url(this.hostname, is_electron, cached_msg.img) : `img/${theme}/avatar.svg`)
+                                            : (ref_user?.avatar ? resolve_asset_url(this.hostname, is_electron, ref_user.avatar) : `img/${theme}/avatar.svg`);
 
                                         const snippet = cached_msg.text.length > 48
                                             ? cached_msg.text.slice(0, 48).trimEnd() + '…'
@@ -293,7 +300,6 @@ export function populate_room(this: RebuttalClientInternal) {
                         }
 
                         const first_url = message.url.length > 0 ? message.url[0] : null;
-                        const is_electron = this.get_app().is_running_in_electron();
 
                         const render_attachments = () => {
                             if (!message_attachments) return;

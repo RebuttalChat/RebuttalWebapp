@@ -149,7 +149,7 @@ export function create_client(connection_id: ConnUUID, app: RebuttalApp, hostnam
     const app_window = document.getElementById("appWindow");
     const client_html = app.reconstitute(client_template, { client: connection_id })
     if (app_window != null) {
-        app_window.innerHTML = app_window.innerHTML + client_html.innerHTML;
+        app_window.appendChild(client_html);
     }
 
     const login_go_signup = <HTMLSpanElement>document.getElementById(connection_id + "-login-go-signup");
