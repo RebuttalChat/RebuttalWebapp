@@ -166,11 +166,11 @@ export function populate_room_video(this: RebuttalClientInternal, peer_id: PeerU
         if (webcam_video.srcObject !== stream) {
             webcam_video.srcObject = stream;
         }
+        if (stream) {
+            void webcam_video.play().catch(() => { });
+        }
 
         if (show_webcam) {
-            if (stream) {
-                void webcam_video.play().catch(() => { });
-            }
             webcam_video.hidden = false;
             webcam_info.style.display = 'none';
             webcam_label.style.display = '';

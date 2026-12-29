@@ -25,7 +25,11 @@ export function create_sender(): Sender {
     return {
         ws: null,
         packet: function (json: any_cts_packet): void {
-            this.ws?.send(JSON.stringify(json));
+            if (this.ws && this.ws.readyState === WebSocket.OPEN) {
+                this.ws.send(JSON.stringify(json));
+            } else {
+                console.log("Send without websocket open");
+            }
         },
         login: function (email: string, password: string, protocol: string, conn_id: ConnUUID, device: v0_shared_device) {
             this.packet({ type: 'login', email, password, protocol, conn_id, device });

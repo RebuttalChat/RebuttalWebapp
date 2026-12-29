@@ -49,6 +49,8 @@ export function create_peer_connection(this: RebuttalClientInternal, peer_id: Pe
             if (ele && ele.srcObject !== webcam_stream) {
                 ele.srcObject = webcam_stream;
             }
+            void ele?.play().catch(() => { });
+            this.populate_room();
             return;
         }
 
