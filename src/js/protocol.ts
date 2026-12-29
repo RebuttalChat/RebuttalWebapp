@@ -90,10 +90,31 @@ export function handle_message(client: RebuttalClientInternal,
                 client.set_peer_id(peer_id);
                 client.get_app().play_sound('login');
                 client.clear_errors();
+                if (client.get_app().is_running_in_electron()) {
+                    void window.ipc?.invoke("profiles:upsert", {
+                        profile_id: client.connection_id,
+                        hostname: client.hostname.href,
+                        conn_uuid: client.get_session_conn_uuid(),
+                        username: client.username ?? "",
+                        password: client.remember_password ? client.password : undefined,
+                        remember_password: client.remember_password,
+                        autoconnect: client.autoconnect,
+                        server_name: client.get_server_name(),
+                        server_image: client.get_server_image(),
+                    });
+                }
             }
         }
             return;
         case "refresh_now": {
+            if (client.get_app().is_running_in_electron()) {
+                client.autoconnect = false;
+                if (client.password) {
+                    client.el.login_password.value = client.password;
+                }
+                client.show_login();
+                return;
+            }
             window.location.href = '/';
         }
             return;

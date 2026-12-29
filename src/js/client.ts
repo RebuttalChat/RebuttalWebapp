@@ -282,6 +282,7 @@ export function create_client(connection_id: ConnUUID, app: RebuttalApp, hostnam
         password: credentials.password,
         autoconnect: credentials.autoconnect,
         invite: credentials.invite,
+        remember_password: credentials.remember_password ?? false,
         skip_scroll_calc: false,
         el: {
             load_more_text,

@@ -121,12 +121,26 @@ export function init(this: RebuttalClientInternal, credentials: ClientCredential
         }
     });
 
-    const server_icon = <HTMLImageElement>this.reconstitute(app_template_server_icon, {});
-    server_icon.onclick = () => { this.app.set_active_tab(this.connection_id) };
-    this.app.add_tab(server_icon);
+    const server_icon = <HTMLImageElement>this.reconstitute(app_template_server_icon, { client: this.connection_id });
     server_icon.onclick = () => {
         this.get_app().set_active_tab(this.connection_id);
-    }
+    };
+    server_icon.oncontextmenu = (e: MouseEvent) => {
+        e.preventDefault();
+        e.stopPropagation();
+        this.get_app().show_context_menu([
+            {
+                text: "Remove Profile",
+                class: "danger",
+                callback: () => {
+                    this.ws?.close();
+                    this.close_connections();
+                    this.get_app().remove_tab(this.connection_id);
+                },
+            },
+        ], e);
+    };
+    this.app.add_tab(server_icon);
 
     // Callback for create-room
     this.el.add_room_button.onclick = () => {

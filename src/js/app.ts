@@ -173,7 +173,14 @@ export function create_app(no_init = false) {
             if (server_logo) {
                 this.el.server_list.removeChild(server_logo);
             }
+            const client_view = document.getElementById(id + "-client-view");
+            if (client_view) {
+                client_view.remove();
+            }
             this.client_list.delete(id);
+            if (this.is_running_in_electron()) {
+                void window.ipc?.invoke("profiles:delete", id);
+            }
         },
         get_all_clients: function (): MapIterator<RebuttalClient> {
             return this.client_list.values();
@@ -768,10 +775,65 @@ export function create_app(no_init = false) {
                     creds.invite = invite;
                 }
                 url.pathname = "/ipc";
-                const new_uuid = uuidv4();
-                console.log("URL After : " + url.toString());
-                this.client_list.set(new_uuid, create_client(new_uuid, this, url, creds));
-                this.set_active_tab(new_uuid);
+                const remember_password = Boolean(this.el.server_add_remember_password?.checked);
+                const autoconnect = Boolean(this.el.server_add_auto_connect?.checked);
+                const submit_btn = this.el.server_add_form.querySelector<HTMLButtonElement | HTMLInputElement>('button[type="submit"], input[type="submit"]');
+                if (submit_btn) submit_btn.disabled = true;
+
+                const probe = new WebSocket(url.href);
+                const probe_timeout = window.setTimeout(() => {
+                    probe.close();
+                }, 8000);
+
+                let verified = false;
+                probe.onmessage = (ev) => {
+                    try {
+                        const msg = JSON.parse(String(ev.data)) as { type?: string; name?: string; icon?: string };
+                        if (msg.type === "connect") {
+                            verified = true;
+                            window.clearTimeout(probe_timeout);
+                            probe.close();
+                            if (submit_btn) submit_btn.disabled = false;
+
+                            const new_uuid = uuidv4();
+                            const profile_conn_uuid = uuidv4();
+                            creds.conn_uuid = profile_conn_uuid;
+                            creds.remember_password = remember_password;
+                            creds.autoconnect = autoconnect;
+
+                            const client = create_client(new_uuid, this, url, creds);
+                            if (msg.name) client.set_server_name(msg.name);
+                            if (msg.icon) client.set_server_image(msg.icon);
+                            this.client_list.set(new_uuid, client);
+
+                            if (this.is_running_in_electron()) {
+                                void window.ipc?.invoke("profiles:upsert", {
+                                    profile_id: new_uuid,
+                                    hostname: url.href,
+                                    conn_uuid: profile_conn_uuid,
+                                    username: "",
+                                    remember_password,
+                                    autoconnect,
+                                    server_name: msg.name,
+                                    server_image: msg.icon ? client.get_server_image() : undefined,
+                                });
+                            }
+                            this.set_active_tab(new_uuid);
+                        }
+                    } catch {
+                        // Ignore non-JSON frames during probe
+                    }
+                };
+
+                const handle_probe_fail = () => {
+                    if (verified) return;
+                    window.clearTimeout(probe_timeout);
+                    if (submit_btn) submit_btn.disabled = false;
+                    console.warn("Unable to reach Rebuttal server at:", url.href);
+                };
+
+                probe.onerror = handle_probe_fail;
+                probe.onclose = handle_probe_fail;
             } catch (e) {
                 console.log("Skipping probable error server hostname : '" + hostname + "'");
                 console.log(e);
@@ -827,6 +889,44 @@ export function create_app(no_init = false) {
             if (this.is_running_in_electron()) {
                 this.el.server_list.style.display = '';
                 this.set_active_tab(null);
+                void window.ipc?.invoke<Record<string, import("./types").SavedProfile>>("profiles:load").then((profiles) => {
+                    if (!profiles) return;
+                    let first_profile_id: string | null = null;
+                    for (const profile of Object.values(profiles)) {
+                        try {
+                            const saved_url = new URL(profile.hostname);
+                            const client = create_client(profile.profile_id, this, saved_url, {
+                                conn_uuid: profile.conn_uuid,
+                                username: profile.username,
+                                password: profile.password,
+                                remember_password: profile.remember_password,
+                                autoconnect: profile.autoconnect,
+                            });
+                            if (profile.username) {
+                                client.el.login_name.value = profile.username;
+                            }
+                            if (profile.password) {
+                                client.el.login_password.value = profile.password;
+                            }
+                            if (profile.server_name) {
+                                client.set_server_name(profile.server_name);
+                            }
+                            if (profile.server_image) {
+                                client.set_server_image(profile.server_image);
+                            }
+                            this.client_list.set(profile.profile_id, client);
+
+                            if (!first_profile_id) {
+                                first_profile_id = profile.profile_id;
+                            }
+                        } catch (err) {
+                            console.error("Failed to restore saved profile:", profile.profile_id, err);
+                        }
+                    }
+                    if (first_profile_id) {
+                        this.set_active_tab(first_profile_id);
+                    }
+                });
 
             } else {
                 // We are most likely in a webbrowser as part of the server hosting

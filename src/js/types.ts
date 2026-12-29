@@ -123,6 +123,19 @@ export interface ContextMenuItem {
 export type exact_device = {
     exact: string
 };
+export type ProfileUUID = string;
+
+export interface SavedProfile {
+    profile_id: ProfileUUID;
+    hostname: string;
+    conn_uuid: ConnUUID;
+    username: string;
+    password?: string;
+    remember_password: boolean;
+    autoconnect: boolean;
+    server_name?: string;
+    server_image?: string;
+}
 
 export interface ClientCredentials {
     invite?: string,
@@ -131,6 +144,7 @@ export interface ClientCredentials {
     autoconnect: boolean,
     conn_uuid?: ConnUUID,
     device?: v0_shared_device,
+    remember_password?: boolean,
 }
 
 
@@ -501,6 +515,7 @@ export type RebuttalClientInternal = RebuttalClient & {
     app: RebuttalApp,
     ws: WebSocket | null,
     autoconnect: boolean,
+    remember_password: boolean,
     connection_id: ConnUUID;
     hostname: URL,
     username: string | undefined,

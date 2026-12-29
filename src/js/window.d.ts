@@ -3,8 +3,11 @@ import { RebuttalApp } from "./types.ts";
 export { };
 declare global {
   interface Window {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    ipc: any,
-    rebuttal_app: RebuttalApp,
+    ipc?: {
+      send: (channel: string, data: unknown) => void;
+      recv: (channel: string, func: (...args: unknown[]) => void) => void;
+      invoke: <T = unknown>(channel: string, ...args: unknown[]) => Promise<T>;
+    };
+    rebuttal_app: RebuttalApp;
   }
 }
