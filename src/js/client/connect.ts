@@ -65,6 +65,9 @@ export function connect(this: RebuttalClientInternal) {
 
         this.show_login();
         this.ws = null;
+        if (this.manual_disconnect) {
+            return;
+        }
         setTimeout(() => { this.connect() }, reconnect_time);
         reconnect_time += 1000;
         if (reconnect_time > 60000) {

@@ -515,6 +515,7 @@ export type RebuttalClientInternal = RebuttalClient & {
     app: RebuttalApp,
     ws: WebSocket | null,
     autoconnect: boolean,
+    manual_disconnect?: boolean,
     remember_password: boolean,
     connection_id: ConnUUID;
     hostname: URL,

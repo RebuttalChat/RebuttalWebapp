@@ -1,5 +1,5 @@
 import app_template_server_icon from '../../templates/app_server_icon.html';
-import { ClientCredentials, RebuttalClientInternal } from "../types";
+import { ClientCredentials, ContextMenuItem, RebuttalClientInternal } from "../types";
 import { create_window_manager } from "../windows";
 
 export function init(this: RebuttalClientInternal, credentials: ClientCredentials) {
@@ -128,18 +128,42 @@ export function init(this: RebuttalClientInternal, credentials: ClientCredential
     server_icon.oncontextmenu = (e: MouseEvent) => {
         e.preventDefault();
         e.stopPropagation();
-        this.get_app().show_context_menu([
-            {
-                text: "Remove Profile",
-                class: "danger",
+        const is_connected = this.ws !== null && this.ws.readyState === WebSocket.OPEN;
+        const items: ContextMenuItem[] = [];
+        if (is_connected) {
+            items.push({
+                text: "Disconnect",
+                class: "",
                 callback: () => {
-                    this.ws?.close();
+                    this.manual_disconnect = true;
+                    this.autoconnect = false;
                     this.close_connections();
-                    this.get_app().remove_tab(this.connection_id);
+                    this.ws?.close();
                 },
+            });
+        } else {
+            items.push({
+                text: "Connect",
+                class: "",
+                callback: () => {
+                    this.manual_disconnect = false;
+                    this.connect();
+                },
+            });
+        }
+        items.push({
+            text: "Remove Profile",
+            class: "contextremoveroom",
+            callback: () => {
+                this.manual_disconnect = true;
+                this.ws?.close();
+                this.close_connections();
+                this.get_app().remove_tab(this.connection_id);
             },
-        ], e);
+        });
+        this.get_app().show_context_menu(items, e);
     };
+
     this.app.add_tab(server_icon);
 
     // Callback for create-room
@@ -245,6 +269,14 @@ export function init(this: RebuttalClientInternal, credentials: ClientCredential
     /* Login */
     this.el.login_form.onsubmit = (event) => {
         event.preventDefault();
+        if (!this.ws || this.ws.readyState !== WebSocket.OPEN) {
+            this.manual_disconnect = false;
+            this.username = this.el.login_name.value;
+            this.password = this.el.login_password.value;
+            this.autoconnect = true;
+            this.connect();
+            return;
+        }
         const code = this.el.login_twofa.value.length > 0 ? this.el.login_twofa.value : undefined;
         if (code !== undefined) {
             this.send.login_two_factor(code);
