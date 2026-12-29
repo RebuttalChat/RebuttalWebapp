@@ -6,6 +6,7 @@ thumbs.db
 .vscode/
 webapp.tar.gz
 .last-run.json
+generated_theme_presets.json
 
 # We'll come back to try again later
 playwright.config.ts

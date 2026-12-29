@@ -11,6 +11,7 @@ import {
     type AppHTML,
     type ClientCredentials,
     type exact_device,
+    RebuttalClientInternal,
 } from "./types.ts";
 import { create_app_settings } from "./app_settings";
 import app_context_menu_item from "../templates/app_context_menu_item.html";
@@ -21,6 +22,9 @@ import { create_sound_reader } from "./sound_reader";
 import { init_settings_ui } from "./settings_ui";
 import { init_server_settings_ui } from "./server_settings_ui";
 import { ConnUUID } from "../../protocol/iface/v0/shared.iface.ts";
+import { OverlayConfigPayload, OverlayPeerPayload, OverlayThemePayload, OverlayUpdatePayload } from "./overlay-types.ts";
+import { clear_all_overlay_videos, start_overlay_video_sampler } from "./overlay-video.ts";
+import generated_theme_presets from "./generated_theme_presets.json";
 
 export function create_app(no_init = false) {
     // Functions in Internal app should not be called from outside and are intended ONLY to assist readability and deduplication
@@ -219,6 +223,9 @@ export function create_app(no_init = false) {
             newlink.setAttribute('rel', 'stylesheet');
             newlink.setAttribute('type', 'text/css');
             newlink.setAttribute('href', 'css/' + theme + '.css');
+            newlink.onload = () => {
+                this.sync_overlay();
+            };
             head.appendChild(newlink);
 
             // Change IMGs!
@@ -630,6 +637,127 @@ export function create_app(no_init = false) {
                     video.enabled = this.allow_webcam;
                 };
             }
+            this.sync_overlay();
+        },
+        sync_overlay() {
+            if (!this.is_running_in_electron() || !window.ipc?.send) {
+                return;
+            }
+
+            const s = this.get_settings();
+            const root_style = getComputedStyle(document.documentElement);
+            const body_style = getComputedStyle(document.body);
+            const server_pane = this.el.server_list;
+
+            const override_theme = s.get_overlay_theme();
+            const theme_presets = generated_theme_presets as Record<
+                string,
+                { bg: string; text: string; talking: string; rounded: boolean; font: string }
+            >;
+            const preset = override_theme !== "client" ? theme_presets[override_theme] : undefined;
+
+            const bg_color = preset
+                ? preset.bg
+                : (server_pane ? getComputedStyle(server_pane).backgroundColor : body_style.backgroundColor);
+            const text_color = preset ? preset.text : body_style.color;
+            const talking_color = preset
+                ? preset.talking
+                : (root_style.getPropertyValue('--theme-talking').trim() || text_color);
+            const rounded = preset
+                ? preset.rounded
+                : (root_style.getPropertyValue('--theme-rounded').trim() !== '0');
+
+            const overlay_font = s.get_overlay_font();
+            const client_font_pref = s.get_font();
+            const font_family = (overlay_font && overlay_font !== "client")
+                ? overlay_font
+                : (preset
+                    ? preset.font
+                    : ((client_font_pref && client_font_pref.trim().length > 0) ? client_font_pref.trim() : body_style.fontFamily));
+
+            const theme: OverlayThemePayload = {
+                font_family,
+                bg_color,
+                text_color,
+                talking_color,
+                rounded,
+            };
+
+            const config: OverlayConfigPayload = {
+                position: s.get_overlay_position(),
+                font_size: s.get_overlay_font_size(),
+                avatar_size: s.get_overlay_avatar_size(),
+                max_videos: s.get_overlay_max_videos(),
+                show_own_video: s.get_overlay_show_own_video(),
+            };
+
+
+            let voice_client: RebuttalClient | null = null;
+            for (const client of this.client_list.values()) {
+                if (client.get_current_voice_room() !== null) {
+                    voice_client = client;
+                    break;
+                }
+            }
+
+            if (!voice_client) {
+                clear_all_overlay_videos();
+                const payload: OverlayUpdatePayload = {
+                    in_voice: false,
+                    peers: [],
+                    theme,
+                    config,
+                };
+                window.ipc.send("overlay:update", payload);
+                return;
+            }
+
+
+            const peers: OverlayPeerPayload[] = [];
+
+            const my_peer_id = voice_client.get_peer_id();
+            const my_user_uuid = voice_client.get_user_uuid();
+            const my_user = voice_client.get_user_by_uuid(my_user_uuid);
+
+            if (my_peer_id) {
+                peers.push({
+                    peer_id: my_peer_id,
+                    name: my_user?.name || voice_client.get_user_name() || "Me",
+                    avatar_url: my_user?.avatar || undefined,
+                    talking: false,
+                    muted: !this.has_mic(),
+                    deafened: this.speaker_suppressed,
+                    webcam: this.has_webcam(),
+                    livestream: this.has_live_stream(),
+                    watching_me: false,
+                });
+            }
+
+            const internal_client = voice_client as RebuttalClientInternal;
+            for (const [peer_id, session] of internal_client.peers.entries()) {
+                if (peer_id === my_peer_id) continue;
+                const user = voice_client.get_user_by_peer_id(peer_id);
+                const dev = session.device_state;
+                peers.push({
+                    peer_id,
+                    name: user?.name || peer_id,
+                    avatar_url: user?.avatar || undefined,
+                    talking: Boolean(dev?.talking),
+                    muted: dev ? !dev.audio : false,
+                    deafened: false,
+                    webcam: Boolean(dev?.webcam),
+                    livestream: Boolean(dev?.livestream),
+                    watching_me: Boolean(session.watching_me),
+                });
+            }
+
+            const payload: OverlayUpdatePayload = {
+                in_voice: true,
+                peers,
+                theme,
+                config,
+            };
+            window.ipc.send("overlay:update", payload);
         },
         show_context_menu(list: ContextMenuItem[], e: MouseEvent) {
             this.el.context_menu.replaceChildren();
@@ -887,8 +1015,46 @@ export function create_app(no_init = false) {
                 void this.refresh_device_availability();
             });
             if (this.is_running_in_electron()) {
+                start_overlay_video_sampler(() => {
+                    let active_voice_client: RebuttalClient | null = null;
+                    for (const c of this.client_list.values()) {
+                        if (c.get_current_voice_room() !== null) {
+                            active_voice_client = c;
+                            break;
+                        }
+                    }
+                    const st = this.get_settings();
+                    if (!active_voice_client) {
+                        return {
+                            in_electron: true,
+                            in_voice: false,
+                            connection_id: null,
+                            my_peer_id: null,
+                            max_videos: st.get_overlay_max_videos(),
+                            show_own_video: st.get_overlay_show_own_video(),
+                            ordered_peer_ids: [],
+                        };
+                    }
+                    const internal = active_voice_client as import("./types").RebuttalClientInternal;
+                    const remote_ids = Array.from(internal.peers.entries())
+                        .sort((a, b) => Number(Boolean(b[1].device_state?.talking)) - Number(Boolean(a[1].device_state?.talking)))
+                        .map(([id]) => id);
+                    const my_id = active_voice_client.get_peer_id();
+                    const ordered_peer_ids = my_id ? [...remote_ids, my_id] : remote_ids;
+
+                    return {
+                        in_electron: true,
+                        in_voice: true,
+                        connection_id: active_voice_client.get_connection_id(),
+                        my_peer_id: my_id,
+                        max_videos: st.get_overlay_max_videos(),
+                        show_own_video: st.get_overlay_show_own_video(),
+                        ordered_peer_ids,
+                    };
+                });
                 this.el.server_list.style.display = '';
                 this.set_active_tab(null);
+
                 void window.ipc?.invoke<Record<string, import("./types").SavedProfile>>("profiles:load").then((profiles) => {
                     if (!profiles) return;
                     let first_profile_id: string | null = null;

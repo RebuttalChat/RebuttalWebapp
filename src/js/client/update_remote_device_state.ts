@@ -19,5 +19,6 @@ export function update_remote_device_state(this: RebuttalClientInternal, peer_id
 
     if (this.get_current_voice_room()) {
         this.populate_room_video(peer_id);
+        this.get_app().sync_overlay();
     }
 };

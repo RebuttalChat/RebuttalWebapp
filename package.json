@@ -44,7 +44,7 @@
   },
   "scripts": {
     "build-protocol-iface": "node build-protocol.js",
-    "build": "sass src:dist && yarn run webpack && yarn run build-theme-list",
+    "build": "sass src:dist && yarn run build-theme-list && yarn run webpack",
     "build-zip": "yarn run build && cd dist/ && tar -czf ../webapp.tar.gz * && cd -",
     "build-theme-list": "./rebuild-theme-list.sh",
     "test": "yarn run build-protocol-iface &&  jest",

@@ -24,13 +24,6 @@ export function set_server_image(this: RebuttalClientInternal, img_url: string):
     if (is_electron) {
         void window.ipc?.invoke("profiles:upsert", {
             profile_id: this.connection_id,
-            hostname: this.hostname.href,
-            conn_uuid: this.session_conn_uuid,
-            username: this.username ?? "",
-            password: this.remember_password ? this.password : undefined,
-            remember_password: this.remember_password,
-            autoconnect: this.autoconnect,
-            server_name: this.server_name,
             server_image: img_url ? resolved : undefined,
         });
     }

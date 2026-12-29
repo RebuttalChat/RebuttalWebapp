@@ -86,6 +86,8 @@
                         Devices</span>
                     <span class='settingstab tab' id='settingstabstreaming'
                         data-link='settingspanestreaming'>Streaming</span>
+                    <span class='settingstab tab' id='settingstaboverlay' data-link='settingspaneoverlay'
+                        style='display:none'>Overlay</span>
                 </div>
                 <div class='settingspane' id='settingspaneinput'>
                     <div class='settingsdevicesmic'>
@@ -259,7 +261,80 @@
                     <input type="checkbox" id="settingsappearancehidedupename"><label
                         for="settingsappearancehidedupename">Only show names once for multiple
                         messages</label>
-
+                </div>
+                <div class='settingspane' id='settingspaneoverlay' style='display:none'>
+                    <div>
+                        <label for='settingsoverlayposition'>Screen Position</label>
+                        <div id="settingsoverlayposition" class="custom-select-wrapper">
+                            <div class="custom-select">
+                                <div class="custom-select__trigger"><span>Top Left</span>
+                                    <div class="arrow"></div>
+                                </div>
+                                <div class="custom-options" data-id='settingsoverlayposition'
+                                    id='settingsoverlaypositionlist'>
+                                    <span class="custom-option selected" data-value="top-left">Top Left</span>
+                                    <span class="custom-option" data-value="mid-left">Middle Left</span>
+                                    <span class="custom-option" data-value="bottom-left">Bottom Left</span>
+                                    <span class="custom-option" data-value="top-right">Top Right</span>
+                                    <span class="custom-option" data-value="mid-right">Middle Right</span>
+                                    <span class="custom-option" data-value="bottom-right">Bottom Right</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div>
+                        <label for='settingsoverlaytheme'>Overlay Theme</label>
+                        <div id="settingsoverlaytheme" class="custom-select-wrapper">
+                            <div class="custom-select">
+                                <div class="custom-select__trigger"><span>Use Client Theme</span>
+                                    <div class="arrow"></div>
+                                </div>
+                                <div class="custom-options" data-id='settingsoverlaytheme'
+                                    id='settingsoverlaythemelist'>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div>
+                        <label for='settingsoverlayfont'>Overlay Font</label>
+                        <div id="settingsoverlayfont" class="custom-select-wrapper">
+                            <div class="custom-select">
+                                <div class="custom-select__trigger"><span>Use Client Font</span>
+                                    <div class="arrow"></div>
+                                </div>
+                                <div class="custom-options" data-id='settingsoverlayfont' id='settingsoverlayfontlist'>
+                                    <span class="custom-option selected" data-value="client">Use Client Font</span>
+                                    <span class="custom-option" data-value="serif"
+                                        style="font-family: serif;">Serif</span>
+                                    <span class="custom-option" data-value="sans-serif"
+                                        style="font-family: sans-serif;">Sans-Serif</span>
+                                    <span class="custom-option" data-value="monospace"
+                                        style="font-family: monospace;">Monospace</span>
+                                    <span class="custom-option" data-value="cursive"
+                                        style="font-family: cursive;">Cursive</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div>
+                        <label for='settingsoverlayfontsize'>Font Size</label>
+                        <input type='range' id='settingsoverlayfontsize' min='10' max='28' step='1' value='14'>
+                        <span id='settingsoverlayfontsizeoutput' data-postfix='px'>14px</span>
+                    </div>
+                    <div>
+                        <label for='settingsoverlayavatarsize'>Avatar Size</label>
+                        <input type='range' id='settingsoverlayavatarsize' min='18' max='128' step='2' value='28'>
+                        <span id='settingsoverlayavatarsizeoutput' data-postfix='px'>28px</span>
+                    </div>
+                    <div>
+                        <label for='settingsoverlaymaxvideos'>Max Video Previews</label>
+                        <input type='range' id='settingsoverlaymaxvideos' min='0' max='24' step='1' value='2'>
+                        <span id='settingsoverlaymaxvideosoutput' data-postfix=''>2</span>
+                    </div>
+                    <div>
+                        <input type="checkbox" id="settingsoverlayshowownvideo"><label
+                            for="settingsoverlayshowownvideo">Show my own webcam / stream in overlay</label>
+                    </div>
                 </div>
             </div>
         </div>

@@ -8,14 +8,7 @@ export function rotate_session_conn_uuid(this: RebuttalClientInternal): ConnUUID
     if (this.app.is_running_in_electron()) {
         void window.ipc?.invoke("profiles:upsert", {
             profile_id: this.connection_id,
-            hostname: this.hostname.href,
             conn_uuid: next,
-            username: this.username ?? "",
-            password: this.remember_password ? this.password : undefined,
-            remember_password: this.remember_password,
-            autoconnect: this.autoconnect,
-            server_name: this.server_name,
-            server_image: this.server_image_url,
         });
         return next;
     }

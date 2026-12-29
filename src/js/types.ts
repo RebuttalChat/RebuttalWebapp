@@ -27,6 +27,7 @@ import {
 import { any_cts_packet } from 'rebuttal-protocol/iface/all.iface';
 import { type WindowManager } from './windows';
 import { VoiceRecording } from './voice_recorder';
+import { OverlayPosition } from './overlay-types';
 
 export type MediaContentRole = "main" | "slides";
 
@@ -110,8 +111,21 @@ export interface AppSettings {
     set_audio_device(dev: string),
     set_audio_echo_cancel(cancel: boolean),
     set_audio_noise_suppress(suppress: boolean),
-
-}
+    get_overlay_position: () => OverlayPosition,
+    set_overlay_position: (pos: OverlayPosition) => void,
+    get_overlay_theme: () => string,
+    set_overlay_theme: (theme: string) => void,
+    get_overlay_font: () => string,
+    set_overlay_font: (font: string) => void,
+    get_overlay_font_size: () => number,
+    set_overlay_font_size: (size: number) => void,
+    get_overlay_avatar_size: () => number,
+    set_overlay_avatar_size: (size: number) => void,
+    get_overlay_max_videos: () => number,
+    set_overlay_max_videos: (max: number) => void,
+    get_overlay_show_own_video: () => boolean,
+    set_overlay_show_own_video: (show: boolean) => void,
+};
 
 export interface ContextMenuItem {
     text: string,
@@ -161,6 +175,7 @@ export interface RebuttalApp {
     is_showing_client_settings(): boolean,
 
     update_device_state(): void,
+    sync_overlay(): void,
 
     hang_up(),
     has_mic(): boolean,

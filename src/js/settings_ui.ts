@@ -113,7 +113,70 @@ export function init_settings_ui(app: RebuttalApp, settings_btn: HTMLElement, th
     wire_custom_select('settingsfont', (font_val) => {
         settings.set_font(font_val);
         document.body.style.fontFamily = font_val || '';
+        app.sync_overlay();
     });
+
+    const overlay_tab = document.getElementById('settingstaboverlay');
+    const overlay_own_cb = document.getElementById('settingsoverlayshowownvideo') as HTMLInputElement | null;
+    const overlay_font_slider = document.getElementById('settingsoverlayfontsize') as HTMLInputElement | null;
+    const overlay_avatar_slider = document.getElementById('settingsoverlayavatarsize') as HTMLInputElement | null;
+    const overlay_videos_slider = document.getElementById('settingsoverlaymaxvideos') as HTMLInputElement | null;
+
+    if (app.is_running_in_electron() && overlay_tab) {
+        overlay_tab.style.display = '';
+
+        populate_select_options('settingsoverlaythemelist', [
+            { value: 'client', label: 'Use Client Theme' },
+            ...themes.map((t) => ({ value: t.id, label: t.name })),
+        ]);
+
+        wire_custom_select('settingsoverlayposition', (val) => {
+            settings.set_overlay_position(val as import('./overlay-types').OverlayPosition);
+            app.sync_overlay();
+        });
+        wire_custom_select('settingsoverlaytheme', (val) => {
+            settings.set_overlay_theme(val);
+            app.sync_overlay();
+        });
+        wire_custom_select('settingsoverlayfont', (val) => {
+            settings.set_overlay_font(val);
+            app.sync_overlay();
+        });
+
+        if (overlay_font_slider) {
+            overlay_font_slider.oninput = () => {
+                const v = parseInt(overlay_font_slider.value, 10);
+                settings.set_overlay_font_size(v);
+                const out = document.getElementById('settingsoverlayfontsizeoutput');
+                if (out) out.textContent = `${v}px`;
+                app.sync_overlay();
+            };
+        }
+        if (overlay_avatar_slider) {
+            overlay_avatar_slider.oninput = () => {
+                const v = parseInt(overlay_avatar_slider.value, 10);
+                settings.set_overlay_avatar_size(v);
+                const out = document.getElementById('settingsoverlayavatarsizeoutput');
+                if (out) out.textContent = `${v}px`;
+                app.sync_overlay();
+            };
+        }
+        if (overlay_videos_slider) {
+            overlay_videos_slider.oninput = () => {
+                const v = parseInt(overlay_videos_slider.value, 10);
+                settings.set_overlay_max_videos(v);
+                const out = document.getElementById('settingsoverlaymaxvideosoutput');
+                if (out) out.textContent = `${v}`;
+                app.sync_overlay();
+            };
+        }
+        if (overlay_own_cb) {
+            overlay_own_cb.onchange = () => {
+                settings.set_overlay_show_own_video(overlay_own_cb.checked);
+                app.sync_overlay();
+            };
+        }
+    }
 
     const refresh_media_devices = async (): Promise<void> => {
         if (!navigator.mediaDevices?.enumerateDevices) return;
@@ -275,6 +338,32 @@ export function init_settings_ui(app: RebuttalApp, settings_btn: HTMLElement, th
             if (sfx_out) sfx_out.textContent = `${pct}%`;
         }
 
+        if (app.is_running_in_electron()) {
+            set_custom_select_value('settingsoverlayposition', settings.get_overlay_position());
+            set_custom_select_value('settingsoverlaytheme', settings.get_overlay_theme(), 'Use Client Theme');
+            set_custom_select_value('settingsoverlayfont', settings.get_overlay_font(), 'Use Client Font');
+            if (overlay_font_slider) {
+                const fs = settings.get_overlay_font_size();
+                overlay_font_slider.value = String(fs);
+                const out = document.getElementById('settingsoverlayfontsizeoutput');
+                if (out) out.textContent = `${fs}px`;
+            }
+            if (overlay_avatar_slider) {
+                const avs = settings.get_overlay_avatar_size();
+                overlay_avatar_slider.value = String(avs);
+                const out = document.getElementById('settingsoverlayavatarsizeoutput');
+                if (out) out.textContent = `${avs}px`;
+            }
+            if (overlay_videos_slider) {
+                const mv = settings.get_overlay_max_videos();
+                overlay_videos_slider.value = String(mv);
+                const out = document.getElementById('settingsoverlaymaxvideosoutput');
+                if (out) out.textContent = `${mv}`;
+            }
+            if (overlay_own_cb) {
+                overlay_own_cb.checked = settings.get_overlay_show_own_video();
+            }
+        }
     };
     settings_btn.onclick = () => {
         const is_open = popup.style.display !== 'none';

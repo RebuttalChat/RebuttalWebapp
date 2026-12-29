@@ -14,3 +14,11 @@ $tagged-hover: color.mix($highlight, $col1, 60%) !default;
 $accent-text: inherit !default;
 $destructive: #d93025 !default;
 $input-bg: $col2 !default;
+$rounded: true !default;
+
+:root {
+    --theme-rounded: #{if($rounded, 1, 0)};
+    --theme-bg: #{$col1};
+    --theme-text: #{$text};
+    --theme-talking: #{$highlight};
+}

@@ -10,5 +10,6 @@ export function set_watching_me(this: RebuttalClientInternal, peer_id: PeerUUID,
             peer.watching_me = false;
         }
     }
+    this.get_app().sync_overlay();
     return this.replace_peer_media(peer_id);
 };
