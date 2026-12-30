@@ -60,7 +60,7 @@ export interface WindowManager {
     open_edit_message(current_text: string, on_save: (new_text: string) => void): void;
     open_create_room(
         default_position: number,
-        on_create: (name: string, room_type: 'text' | 'voice', position: number) => void,
+        on_create: (name: string, room_type: v1_shared_room_type, position: number) => void,
     ): void;
     open_create_invite(
         groups: string[],
@@ -417,21 +417,23 @@ export function create_window_manager(
     }
     function open_create_room(
         default_position: number,
-        on_create: (name: string, room_type: 'text' | 'voice', position: number) => void,
+        on_create: (name: string, room_type: v1_shared_room_type, position: number) => void,
     ): void {
         const body = client.reconstitute(template_create_room, {
             client: client.connection_id,
         });
-        const name_input = body.querySelector<HTMLInputElement>('input[type="text"]'); const type_select = body.querySelector('select');
-        const pos_input = body.querySelector<HTMLInputElement>('input[type="number"]'); if (pos_input) {
+        const name_input = body.querySelector<HTMLInputElement>('input[type="text"]');
+        const type_select = body.querySelector('select');
+        const pos_input = body.querySelector<HTMLInputElement>('input[type="number"]');
+        if (pos_input) {
             pos_input.value = String(default_position);
         }
         const commit = () => {
             const name = name_input?.value.trim() ?? '';
             if (!name) return;
-            const room_type = type_select?.value === 'voice' ? 'voice' : 'text';
+            const room_type = type_select?.value;
             const pos = pos_input ? parseInt(pos_input.value, 10) || 0 : default_position;
-            on_create(name, room_type, pos);
+            on_create(name, room_type as v1_shared_room_type, pos);
             hide_overlay();
         };
         if (name_input) {
@@ -1240,7 +1242,13 @@ export function create_window_manager(
         const opt_voice = document.createElement('option');
         opt_voice.value = 'voice';
         opt_voice.textContent = 'Voice';
-        type_select.append(opt_text, opt_voice);
+        const opt_stage = document.createElement('option');
+        opt_stage.value = 'stage';
+        opt_stage.textContent = 'Stage';
+        const opt_announcement = document.createElement('option');
+        opt_announcement.value = 'announcement';
+        opt_announcement.textContent = 'Announcement';
+        type_select.append(opt_text, opt_voice, opt_stage, opt_announcement);
         type_field.append(type_label, type_select);
 
         const name_field = document.createElement('div');
@@ -1301,7 +1309,7 @@ export function create_window_manager(
 
         const commit = () => {
             if (selected.size === 0) return;
-            const room_type: v1_shared_room_type = type_select.value === 'voice' ? 'voice' : 'text';
+            const room_type: v1_shared_room_type = type_select.value as v1_shared_room_type;
             const trimmed_name = name_input.value.trim();
             on_create(
                 room_type,

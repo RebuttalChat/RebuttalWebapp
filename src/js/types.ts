@@ -262,6 +262,10 @@ export interface ClientHTML {
     add_private_room_button: HTMLButtonElement,
 
     core_view: HTMLDivElement,
+    mid_view: HTMLDivElement,
+    stage_text_pane: HTMLDivElement,
+    stage_audience_bar: HTMLDivElement,
+    announcement_view: HTMLDivElement,
     text_view: HTMLDivElement,
 
     voice_view: HTMLDivElement,
@@ -460,9 +464,11 @@ export interface Sender {
     context_option: (context: v1_shared_context_type, option: string, value: string) => void,
     message: (roomid: RoomUUID, message: v1_shared_message_ephemeral, req_id?: string) => string,
     get_messages: (roomid: RoomUUID, segment?: number) => void,
-    create_room: (roomname: string, roomtype: "voice" | "text", position: number) => void,
+    create_room: (roomname: string, roomtype: v1_shared_room_type, position: number) => void,
     join_room: (roomid: RoomUUID) => void,
     leave_room: () => void,
+    stage_raise: (value: boolean) => void,
+    stage_speaker: (peer_id: PeerUUID, value: boolean) => void,
     invite: (groupName: string) => void,
     signup: (invite: string, friendly_name: string, username: string, password: string, conn_uuid: ConnUUID, device: v0_shared_device) => void,
     remove_message: (roomid: RoomUUID, messageid: number) => void,
@@ -545,6 +551,12 @@ export type RebuttalClientInternal = RebuttalClient & {
     flush_seen_for_current_view(): void,
     current_view: RoomUUID | null,
     current_voice: RoomUUID | null,
+    voice_routing: 'p2p' | 'sfu',
+    sfu_upstream_pc: RTCPeerConnection | null,
+    sfu_upstream_transceivers: { audio?: RTCRtpTransceiver; main?: RTCRtpTransceiver; slides?: RTCRtpTransceiver },
+    sfu_pending_candidates: RTCIceCandidateInit[],
+    sync_sfu_upstream_media(): Promise<void>,
+    handle_sfu_upstream_packet(payload: VideoPayload): Promise<void>,
     context_menus: Map<string, ContextMenu[]>,
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     popups: any, // TODO Popup GUI

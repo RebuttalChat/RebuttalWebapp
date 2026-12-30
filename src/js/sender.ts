@@ -80,7 +80,7 @@ export function create_sender(): Sender {
         get_messages: function (room_id: RoomUUID, segment?: number) {
             this.packet({ type: 'get_messages', room_id, segment });
         },
-        create_room: function (room_name: string, room_type: "voice" | "text", position: number) {
+        create_room: function (room_name: string, room_type: v1_shared_room_type, position: number) {
             this.packet({ type: 'create_room', room_name, room_type, position });
         },
         join_room: function (room_id: RoomUUID) {
@@ -88,6 +88,12 @@ export function create_sender(): Sender {
         },
         leave_room: function () {
             this.packet({ type: 'leave_room' });
+        },
+        stage_raise: function (value: boolean) {
+            this.packet({ type: 'stage_raise', value });
+        },
+        stage_speaker: function (peer_id: PeerUUID, value: boolean) {
+            this.packet({ type: 'stage_speaker', peer_id, value });
         },
         invite(group_name: string) {
             this.packet({ type: 'invite', group_name });

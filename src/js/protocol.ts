@@ -160,7 +160,8 @@ export function handle_message(client: RebuttalClientInternal,
         }
             return;
         case "voice_session_started": {
-            const { room_id } = packet;
+            const { room_id, routing } = packet;
+            client.voice_routing = routing;
             client.set_current_voice_room(room_id);
             for (const other of client.get_app().get_all_clients()) {
                 if (other !== client && other.get_current_voice_room() !== null) {
@@ -168,11 +169,15 @@ export function handle_message(client: RebuttalClientInternal,
                 }
             }
             client.set_current_view(room_id);
-            const vr = client.get_room(room_id);
-            if (vr) {
-                for (const other_peer_id of vr.peers) {
-                    if (!client.peer_is_me(other_peer_id)) {
-                        client.create_peer_connection(other_peer_id);
+            if (routing === 'sfu') {
+                void client.sync_sfu_upstream_media();
+            } else {
+                const vr = client.get_room(room_id);
+                if (vr) {
+                    for (const other_peer_id of vr.peers) {
+                        if (!client.peer_is_me(other_peer_id)) {
+                            client.create_peer_connection(other_peer_id);
+                        }
                     }
                 }
             }
@@ -218,6 +223,11 @@ export function handle_message(client: RebuttalClientInternal,
         case "peer_video": {
             const { payload, to, from } = packet;
             if (!client.peer_is_me(to) || payload == null) {
+                return;
+            }
+
+            if (client.voice_routing === 'sfu' && from === to) {
+                void client.handle_sfu_upstream_packet(payload);
                 return;
             }
 
@@ -267,7 +277,9 @@ export function handle_message(client: RebuttalClientInternal,
                             }
                         }
                         await pc.setRemoteDescription(payload_typed);
-                        await client.replace_peer_media(from, true);
+                        if (client.voice_routing !== 'sfu') {
+                            await client.replace_peer_media(from, true);
+                        }
                         await flush_candidates(pc);
                         const answer = await pc.createAnswer();
                         await pc.setLocalDescription(answer);

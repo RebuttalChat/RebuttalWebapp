@@ -49,19 +49,20 @@ export function populate_room_list(this: RebuttalClientInternal) {
     };
 
     const render_room_row = (room: v1_shared_room, is_private: boolean): boolean => {
-        if (room.type == 'text' && this.current_view == null) {
+        if ((room.type === 'text' || room.type === 'announcement') && this.current_view == null) {
             this.set_current_view(room.id);
             return true;
         }
 
         const display_name = this.get_room_display_name(room);
+        const is_voice_like = room.type === 'voice' || room.type === 'stage';
         const room_label = this.get_or_reconstitute(
             this.connection_id + "-room-" + room.id + "-selector",
             client_template_room_selector,
             {
                 roomid: room.id,
                 roomname: display_name,
-                roomimg: room.type == 'text' ? 'room.svg' : 'vroom.svg',
+                roomimg: is_voice_like ? 'vroom.svg' : 'room.svg',
             },
         );
 
@@ -74,7 +75,7 @@ export function populate_room_list(this: RebuttalClientInternal) {
         (<HTMLDivElement>room_label.getElementsByClassName("room-selector-text")[0]).textContent =
             display_name;
 
-        if (room.type === 'voice') {
+        if (is_voice_like) {
             bind_voiceroom_context_menu(this, room_label, room);
         } else {
             bind_textroom_context_menu(this, room_label, room);

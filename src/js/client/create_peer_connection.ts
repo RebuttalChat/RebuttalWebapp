@@ -63,6 +63,7 @@ export function create_peer_connection(this: RebuttalClientInternal, peer_id: Pe
                 session.live_stream = live_stream;
                 if (ele2) {
                     ele2.srcObject = live_stream;
+                    void ele2.play().catch((err) => console.warn("Slides video play failed:", err));
                 }
             } else {
                 let webcam_stream = session.webcam_stream;
@@ -76,6 +77,7 @@ export function create_peer_connection(this: RebuttalClientInternal, peer_id: Pe
                 webcam_stream.addTrack(event.track);
                 if (ele) {
                     ele.srcObject = webcam_stream;
+                    void ele.play().catch((err) => console.warn("Webcam video play failed:", err));
                 }
             }
             this.populate_room();
@@ -88,9 +90,13 @@ export function create_peer_connection(this: RebuttalClientInternal, peer_id: Pe
         if (!current) return;
         if (current.iceConnectionState === 'failed') {
             this.restart_stream(peer_id);
-        } else if (current.iceConnectionState === 'connected' || current.iceConnectionState === 'completed') {
+        } else if (
+            this.voice_routing !== 'sfu' &&
+            (current.iceConnectionState === 'connected' || current.iceConnectionState === 'completed')
+        ) {
             void this.replace_peer_media(peer_id);
         }
+
         this.update_connection_overlay(peer_id, current);
     };
 
@@ -103,6 +109,9 @@ export function create_peer_connection(this: RebuttalClientInternal, peer_id: Pe
     };
 
     pc.onnegotiationneeded = () => {
+        if (this.voice_routing === 'sfu') {
+            return;
+        }
         if (pc.signalingState !== "stable") {
             return;
         }
@@ -125,7 +134,7 @@ export function create_peer_connection(this: RebuttalClientInternal, peer_id: Pe
 
     session.pc = pc;
 
-    if (this.peer_id > peer_id) {
+    if (this.voice_routing !== 'sfu' && this.peer_id > peer_id) {
         pc.addTransceiver("audio", { direction: "sendrecv" });
         const main_tr = pc.addTransceiver("video", { direction: "sendrecv" });
         session.local_video_transceivers = { main: main_tr };

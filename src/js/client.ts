@@ -33,7 +33,7 @@ import { cleanup_stream } from './client/cleanup_stream.ts';
 import { replace_all_peer_media } from './client/replace_all_peer_media.ts';
 import { set_current_view } from './client/set_current_view.ts';
 import { populate_room } from './client/populate_room.ts';
-import { populate_room_list } from './client/popup_room_list.ts';
+import { populate_room_list } from './client/populate_room_list.ts';
 import { populate_voice_lobby } from './client/populate_voice_lobby.ts';
 import { ensure_impolite_video_transceiver } from './client/ensure_impolite_video_transceiver.ts';
 import { update_device_state } from './client/update_device_state.ts';
@@ -141,6 +141,7 @@ import { highlight_target } from './client/highlight_target.ts';
 import { init } from './client/init.ts';
 import { get_or_create_peer } from './client/get_or_create_peer.ts';
 import { get_or_create_room } from './client/get_or_create_room.ts';
+import { sync_sfu_upstream_media, handle_sfu_upstream_packet } from './client/sfu_upstream.ts';
 console.log('Using TensorFlow backend: ', tf.getBackend());
 export function create_client(connection_id: ConnUUID, app: RebuttalApp, hostname: URL, credentials: ClientCredentials) {
     const initial_conn_uuid = load_or_create_conn_uuid(hostname.origin, credentials.conn_uuid);
@@ -179,7 +180,10 @@ export function create_client(connection_id: ConnUUID, app: RebuttalApp, hostnam
     const room_list = <HTMLDivElement>document.getElementById(connection_id + "-room-list");
     const user_list = <HTMLDivElement>document.getElementById(connection_id + "-user-list");
     const core_view = <HTMLDivElement>document.getElementById(connection_id + "-core-view");
-
+    const announcement_view = <HTMLDivElement>document.getElementById(connection_id + "-announcement-view");
+    const mid_view = <HTMLDivElement>document.getElementById(connection_id + "-mid-view");
+    const stage_text_pane = <HTMLDivElement>document.getElementById(connection_id + "-stage-text-pane");
+    const stage_audience_bar = <HTMLDivElement>document.getElementById(connection_id + "-stage-audience-bar");
     const text_view = <HTMLDivElement>document.getElementById(connection_id + "-text-view");
     const text_chat_scroller = <HTMLDivElement>document.getElementById(connection_id + "-chat-scroller");
     const scroll_bottom_btn = <HTMLButtonElement>document.getElementById(connection_id + "-scroll-bottom-btn");
@@ -242,6 +246,10 @@ export function create_client(connection_id: ConnUUID, app: RebuttalApp, hostnam
         admin_private_rooms: [],
         current_view: null,
         current_voice: null,
+        voice_routing: 'p2p',
+        sfu_upstream_pc: null,
+        sfu_upstream_transceivers: {},
+        sfu_pending_candidates: [],
         connection_id,
         context_menus: new Map(),
         send: create_sender(),
@@ -289,6 +297,10 @@ export function create_client(connection_id: ConnUUID, app: RebuttalApp, hostnam
             room_list,
             user_list,
             core_view,
+            mid_view,
+            announcement_view,
+            stage_text_pane,
+            stage_audience_bar,
             text_view,
             text_input,
             text_send_btn,
@@ -410,6 +422,8 @@ export function create_client(connection_id: ConnUUID, app: RebuttalApp, hostnam
         toggle_room_drawer,
         toggle_user_drawer,
         replace_all_peer_media,
+        handle_sfu_upstream_packet,
+        sync_sfu_upstream_media,
         cleanup_stream,
         am_i_watching,
         set_watching_me,

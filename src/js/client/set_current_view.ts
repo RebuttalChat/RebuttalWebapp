@@ -16,9 +16,10 @@ export function set_current_view(this: RebuttalClientInternal, roomid: RoomUUID,
             }
             this.el.load_more_text.textContent = "";
             this.el.text_chat_scroller.replaceChildren(this.el.load_more_text);
+            this.el.announcement_view.replaceChildren();
             this.set_following_bottom(follow_bottom, false);
         }
-        if (room.type === 'text') {
+        if (room.type === 'text' || room.type === 'announcement' || room.type === 'stage') {
             this.send.get_messages(roomid);
         }
         this.populate_room_list();

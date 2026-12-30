@@ -87,7 +87,233 @@
     display: none;
 }
 
+
+.stage-text-pane {
+    display: flex;
+    flex-direction: column;
+    flex-grow: 1;
+    height: 100%;
+    min-height: 0;
+    min-width: 0;
+}
+
+.mid-view.stage-layout {
+    display: grid;
+    grid-template-columns: 2fr 1fr;
+    grid-template-rows: auto 1fr auto;
+    min-width: 0;
+    min-height: 0;
+}
+
+.mid-view.stage-layout .stage-audience-bar {
+    grid-column: 1 / -1;
+    grid-row: 1;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.mid-view.stage-layout .voice-view {
+    grid-column: 1;
+    grid-row: 2;
+    min-width: 0;
+    min-height: 0;
+}
+
+.mid-view.stage-layout .stage-text-pane {
+    grid-column: 2;
+    grid-row: 2;
+    display: flex;
+    flex-direction: column;
+    width: auto;
+    max-width: none;
+    min-width: 0;
+    min-height: 0;
+    border-left: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.mid-view.stage-layout .stage-text-pane .text-view {
+    flex: 1 1 auto;
+    min-height: 0;
+}
+
+.mid-view.stage-layout .stage-input-pane {
+    grid-column: 1 / -1;
+    grid-row: 3;
+    position: relative;
+    width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+    border-top: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.stage-audience-member {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 10px;
+    flex: 0 0 auto;
+    white-space: nowrap;
+    background-color: theme.$col2;
+    border-radius: 8px;
+}
+
+.stage-audience-member .audienceavatar {
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    object-fit: cover;
+    flex: 0 0 auto;
+}
+
+.stage-controls-bar {
+    width: 100%;
+    box-sizing: border-box;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 12px;
+}
+
+.stage-audience-bar {
+    width: 100%;
+    box-sizing: border-box;
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 12px;
+    overflow-x: auto;
+    overflow-y: hidden;
+}
+
+
+.announcement-view {
+    position: relative;
+    flex-grow: 1;
+    height: 100%;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    padding: 16px 24px;
+}
+
+.announcement-feed {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    width: 100%;
+    max-width: 820px;
+    margin: 0 auto;
+}
+
+.announcement-thread {
+    display: flex;
+    flex-direction: column;
+    border-radius: 12px;
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    overflow: hidden;
+}
+
+.announcement-card {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 14px 16px;
+}
+
+.announcement-card-header {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.announcement-avatar {
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    object-fit: cover;
+}
+
+.announcement-author {
+    font-weight: 600;
+}
+
+.announcement-actions {
+    margin-left: auto;
+    display: flex;
+    gap: 6px;
+}
+
+.announcement-card-body {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    line-height: 1.45;
+    word-break: break-word;
+}
+
+.announcement-card-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.announcement-replies {
+    width: 100%;
+    overflow-x: hidden;
+    display: grid;
+    grid-template-columns: min-content theme.$iconsize min-content 5fr min-content;
+    justify-content: start;
+    align-content: start;
+    align-items: stretch;
+    padding: 8px 14px 12px 24px;
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
+    background: rgba(0, 0, 0, 0.12);
+}
+
+
+.announcement-nested-reply {
+    font-size: 0.94em;
+}
+
+
 @media (min-aspect-ratio: 1/1) {
+    .mid-view.stage-layout {
+        grid-template-columns: 1fr;
+        grid-template-rows: 1fr auto 25% auto;
+    }
+
+    .mid-view.stage-layout .voice-view {
+        grid-column: 1;
+        grid-row: 1;
+        min-height: 0;
+    }
+
+    .mid-view.stage-layout .stage-audience-bar {
+        grid-column: 1;
+        grid-row: 2;
+        border-bottom: none;
+        border-top: 1px solid rgba(255, 255, 255, 0.12);
+    }
+
+    .mid-view.stage-layout .stage-text-pane {
+        grid-column: 1;
+        grid-row: 3;
+        width: 100%;
+        max-width: none;
+        height: auto;
+        min-height: 0;
+        border-left: none;
+        border-top: 1px solid rgba(255, 255, 255, 0.12);
+    }
+
+    .mid-view.stage-layout .stage-input-pane {
+        grid-column: 1;
+        grid-row: 4;
+    }
+
     .pane-drawer-tab-left .pane-drawer-arrow {
         transform: rotate(-135deg);
     }

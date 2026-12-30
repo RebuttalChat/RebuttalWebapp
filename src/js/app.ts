@@ -11,7 +11,8 @@ import {
     type AppHTML,
     type ClientCredentials,
     type exact_device,
-    RebuttalClientInternal,
+    type RebuttalClientInternal,
+    type SavedProfile,
 } from "./types.ts";
 import { create_app_settings } from "./app_settings";
 import app_context_menu_item from "../templates/app_context_menu_item.html";
@@ -712,14 +713,15 @@ export function create_app(no_init = false) {
                 return;
             }
 
-
+            const voice_room = voice_client.get_current_voice_room();
+            const stage_focused = voice_room?.type === 'stage' ? new Set(voice_room.focused) : null;
             const peers: OverlayPeerPayload[] = [];
 
             const my_peer_id = voice_client.get_peer_id();
             const my_user_uuid = voice_client.get_user_uuid();
             const my_user = voice_client.get_user_by_uuid(my_user_uuid);
 
-            if (my_peer_id) {
+            if (my_peer_id && (!stage_focused || stage_focused.has(my_peer_id))) {
                 peers.push({
                     peer_id: my_peer_id,
                     name: my_user?.name || voice_client.get_user_name() || "Me",
@@ -736,6 +738,7 @@ export function create_app(no_init = false) {
             const internal_client = voice_client as RebuttalClientInternal;
             for (const [peer_id, session] of internal_client.peers.entries()) {
                 if (peer_id === my_peer_id) continue;
+                if (stage_focused && !stage_focused.has(peer_id)) continue;
                 const user = voice_client.get_user_by_peer_id(peer_id);
                 const dev = session.device_state;
                 peers.push({
@@ -1035,12 +1038,16 @@ export function create_app(no_init = false) {
                             ordered_peer_ids: [],
                         };
                     }
-                    const internal = active_voice_client as import("./types").RebuttalClientInternal;
+                    const internal = active_voice_client as RebuttalClientInternal;
+                    const voice_room = active_voice_client.get_current_voice_room();
+                    const stage_focused = voice_room?.type === 'stage' ? new Set(voice_room.focused) : null;
                     const remote_ids = Array.from(internal.peers.entries())
+                        .filter(([id]) => !stage_focused || stage_focused.has(id))
                         .sort((a, b) => Number(Boolean(b[1].device_state?.talking)) - Number(Boolean(a[1].device_state?.talking)))
                         .map(([id]) => id);
                     const my_id = active_voice_client.get_peer_id();
-                    const ordered_peer_ids = my_id ? [...remote_ids, my_id] : remote_ids;
+                    const include_self = Boolean(my_id && (!stage_focused || stage_focused.has(my_id)));
+                    const ordered_peer_ids = include_self && my_id ? [...remote_ids, my_id] : remote_ids;
 
                     return {
                         in_electron: true,
@@ -1055,7 +1062,7 @@ export function create_app(no_init = false) {
                 this.el.server_list.style.display = '';
                 this.set_active_tab(null);
 
-                void window.ipc?.invoke<Record<string, import("./types").SavedProfile>>("profiles:load").then((profiles) => {
+                void window.ipc?.invoke<Record<string, SavedProfile>>("profiles:load").then((profiles) => {
                     if (!profiles) return;
                     let first_profile_id: string | null = null;
                     for (const profile of Object.values(profiles)) {

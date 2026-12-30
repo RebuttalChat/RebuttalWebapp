@@ -7,8 +7,10 @@
                 <input type='text' id='{{client}}-create-room-name' />
                 <label for='{{client}}-create-room-type'>Room type</label>
                 <select id='{{client}}-create-room-type'>
-                    <option value='voice'>voice</option>
                     <option value='text'>text</option>
+                    <option value='voice'>voice</option>
+                    <option value='stage'>stage</option>
+                    <option value='announcement'>announcement</option>
                 </select>
                 <label for='{{client}}-creater-room-position'>Position</label>
                 <input type="number" value="0" id="{{client}}-create-room-position" />
@@ -97,47 +99,57 @@
 
 
         <div id="{{client}}-mid-view" class="mid-view">
-            <div id="{{client}}-voice-view" class="voice-view">
+            <div id="{{client}}-voice-view" class="voice-view"></div>
+            <div id="{{client}}-stage-controls-bar" class="stage-controls-bar" style="display: none;">
+                <button type="button" id="{{client}}-stage-action-btn" class="stage-action-btn"
+                    style="display: none;"></button>
+                <div id="{{client}}-stage-raised-list" class="stage-raised-list" style="display: none;"></div>
             </div>
-            <div id="{{client}}-text-view" class="text-view">
-                <div id="{{client}}-chat-scroller" class="chat-scroller">
-                    <div id="{{client}}-load-more-text" class="no-messages">
-                        Loading more messages...
-                    </div>
-                </div> <button type="button" id="{{client}}-scroll-bottom-btn" class="scroll-bottom-btn"
-                    title="Follow latest messages" style="display: none;">
-                    <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
-                        <path d="M3.51,5.3 L20.49,5.3 L12,20 L5.01,7.9 L15.98,7.9 L12,14.8 L9.40,10.2 L12,10.2"
-                            fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"
-                            stroke-width="1.75" />
-                    </svg>
-                </button>
-            </div>
-            <div id="{{client}}-drag-and-drop-outer" class="chatroominputdraganddropouter" style="display: none;">
-                <div id="{{client}}-drag-and-drop" class="chatroominputdraganddrop"></div>
-                <button type="button" id="{{client}}-drag-and-drop-cancel" class="chatroominputdraganddropclose"
-                    title="Clear attachments">Clear</button>
-            </div>
-            <div id="{{client}}-reply-queue" class="chatroomreplyqueue" style="display: none;"></div>
-            <form id="{{client}}-text-input-form" class="chatroominput">
-                <textarea id="{{client}}-text-input" class="text-input chatroominputtext"></textarea>
-                <div id="{{client}}-voice-record-bar" class="chatroomvoicerecordbar" style="display: none;">
-                    <button type="button" id="{{client}}-voice-record-cancel" class="chatroomvoicecancelbtn"
-                        title="Cancel voice note">
-                        <img src="img/{{theme}}/cross.svg" data-src="cross.svg" alt="Cancel voice note">
+            <div id="{{client}}-announcement-view" class="announcement-view" style="display: none;"></div>
+            <div id="{{client}}-stage-audience-bar" class="stage-audience-bar" style="display: none;"></div>
+            <div id="{{client}}-stage-text-pane" class="stage-text-pane">
+                <div id="{{client}}-text-view" class="text-view">
+                    <div id="{{client}}-chat-scroller" class="chat-scroller">
+                        <div id="{{client}}-load-more-text" class="no-messages">
+                            Loading more messages...
+                        </div>
+                    </div> <button type="button" id="{{client}}-scroll-bottom-btn" class="scroll-bottom-btn"
+                        title="Follow latest messages" style="display: none;">
+                        <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
+                            <path d="M3.51,5.3 L20.49,5.3 L12,20 L5.01,7.9 L15.98,7.9 L12,14.8 L9.40,10.2 L12,10.2"
+                                fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"
+                                stroke-width="1.75" />
+                        </svg>
                     </button>
-                    <span id="{{client}}-voice-record-timer" class="chatroomvoicetimer">0:00</span>
                 </div>
-                <span id="{{client}}-pending-spinner" class="chatroompendingspinner" style="display: none;"
-                    aria-label="Sending..." title="Sending..."></span>
-                <button type="button" id="{{client}}-voice-record-btn" class="chatroomvoicebtn"
-                    title="Record voice note">
-                    <img src="img/{{theme}}/micon.svg" data-src="micon.svg" alt="Record voice note">
-                </button>
-                <input type="image" id="{{client}}-text-send-btn" alt="Send Message" src="img/{{theme}}/send.svg"
-                    value="Send">
-            </form>
-            <div id="{{client}}-autocomplete" class="autocomplete"></div>
+            </div>
+            <div id="{{client}}-stage-input-pane" class="stage-input-pane">
+                <div id="{{client}}-drag-and-drop-outer" class="chatroominputdraganddropouter" style="display: none;">
+                    <div id="{{client}}-drag-and-drop" class="chatroominputdraganddrop"></div>
+                    <button type="button" id="{{client}}-drag-and-drop-cancel" class="chatroominputdraganddropclose"
+                        title="Clear attachments">Clear</button>
+                </div>
+                <div id="{{client}}-reply-queue" class="chatroomreplyqueue" style="display: none;"></div>
+                <form id="{{client}}-text-input-form" class="chatroominput">
+                    <textarea id="{{client}}-text-input" class="text-input chatroominputtext"></textarea>
+                    <div id="{{client}}-voice-record-bar" class="chatroomvoicerecordbar" style="display: none;">
+                        <button type="button" id="{{client}}-voice-record-cancel" class="chatroomvoicecancelbtn"
+                            title="Cancel voice note">
+                            <img src="img/{{theme}}/cross.svg" data-src="cross.svg" alt="Cancel voice note">
+                        </button>
+                        <span id="{{client}}-voice-record-timer" class="chatroomvoicetimer">0:00</span>
+                    </div>
+                    <span id="{{client}}-pending-spinner" class="chatroompendingspinner" style="display: none;"
+                        aria-label="Sending..." title="Sending..."></span>
+                    <button type="button" id="{{client}}-voice-record-btn" class="chatroomvoicebtn"
+                        title="Record voice note">
+                        <img src="img/{{theme}}/micon.svg" data-src="micon.svg" alt="Record voice note">
+                    </button>
+                    <input type="image" id="{{client}}-text-send-btn" alt="Send Message" src="img/{{theme}}/send.svg"
+                        value="Send">
+                </form>
+                <div id="{{client}}-autocomplete" class="autocomplete"></div>
+            </div>
         </div>
 
         <div id="{{client}}-user-drawer" class="pane-drawer pane-drawer-right">

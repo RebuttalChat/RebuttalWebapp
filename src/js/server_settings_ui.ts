@@ -28,6 +28,8 @@ const known_protocol_permissions = [
     'updateGroup',
     'removeGroup',
     'createPrivateRoom',
+    'manageStage',
+    'postAnnouncement',
 ];
 
 let active_render_fn: (() => void) | null = null;

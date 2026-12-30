@@ -135,6 +135,30 @@ export function bind_user_context_menu(
                 },
             });
         }
+        const active_voice = client.get_current_voice_room();
+        if (active_voice && active_voice.type === 'stage' && user.peers) {
+            const target_peer = user.peers.find((pid) => active_voice.peers.includes(pid));
+            if (target_peer) {
+                const is_focused = active_voice.focused.includes(target_peer);
+                if (is_focused && (client.user_is_me(user.id) || client.has_perm('manageStage'))) {
+                    list.push({
+                        text: client.user_is_me(user.id) ? 'Deplatform' : 'Deplatform',
+                        class: '',
+                        callback: () => {
+                            client.send.stage_speaker(target_peer, false);
+                        },
+                    });
+                } else if (!is_focused && client.has_perm('manageStage')) {
+                    list.push({
+                        text: 'Platform',
+                        class: '',
+                        callback: () => {
+                            client.send.stage_speaker(target_peer, true);
+                        },
+                    });
+                }
+            }
+        }
         if (client.has_perm('serverMute')) {
             list.push({
                 text: user.suppress ? 'Server Unmute' : 'Server Mute',
