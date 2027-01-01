@@ -6,6 +6,8 @@ import { ConnUUID } from 'rebuttal-protocol/iface/v0/shared.iface';
 
 export type ProfileUUID = string;
 
+export type ThemeMode = 'auto' | 'dark' | 'light';
+
 export interface Theme {
     id: string;
     name: string;
@@ -28,6 +30,7 @@ export interface AppSettingsSnapshot {
     detect_talking: boolean;
     detect_talking_level: number;
     theme: string;
+    theme_mode: ThemeMode;
     sound_theme: string;
     font: string | null;
     sfx_volume: number;

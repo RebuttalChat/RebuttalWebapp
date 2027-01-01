@@ -1,4 +1,5 @@
 import type { ConnUUID } from 'rebuttal-protocol/iface/v0/shared.iface';
+import { resolve_theme_variant } from '../app/app_engine';
 import type { AppEngine } from '../app/types';
 import type { ClientEngine } from '../client/types';
 import type { VoiceEngine } from '../voice/types';
@@ -232,9 +233,9 @@ export function mount_app_shell(deps: AppShellDeps): AppShell {
             sync_toolbar_state();
         }),
         deps.app.on('app:settings_changed', ({ settings, changed_keys }) => {
-            if (changed_keys.includes('theme')) {
-                apply_theme(settings.theme);
-                sync_toolbar_state();
+            if (changed_keys.includes('theme') || changed_keys.includes('theme_mode')) {
+                const resolved = resolve_theme_variant(settings.theme, settings.theme_mode);
+                apply_theme(resolved); sync_toolbar_state();
             }
             if (changed_keys.includes('sound_theme')) {
                 load_sound_theme(settings.sound_theme);
@@ -257,8 +258,23 @@ export function mount_app_shell(deps: AppShellDeps): AppShell {
     ];
 
     const initial = deps.app.get_settings();
-    apply_theme(initial.theme);
+    apply_theme(resolve_theme_variant(initial.theme, initial.theme_mode));
     load_sound_theme(initial.sound_theme);
+
+    const media_dark = window.matchMedia?.('(prefers-color-scheme: dark)');
+    const on_system_theme_change = (): void => {
+        const cur = deps.app.get_settings();
+        if (cur.theme_mode === 'auto') {
+            apply_theme(resolve_theme_variant(cur.theme, cur.theme_mode));
+            deps.on_theme_loaded?.();
+        }
+    };
+    media_dark?.addEventListener('change', on_system_theme_change);
+    sync_active_tab(
+        deps.app.get_clients().map((c) => c.profile_id),
+        deps.app.get_active_conn_id(),
+    );
+    sync_toolbar_state();
     sync_active_tab(
         deps.app.get_clients().map((c) => c.profile_id),
         deps.app.get_active_conn_id(),
@@ -276,6 +292,8 @@ export function mount_app_shell(deps: AppShellDeps): AppShell {
                 slot.dispose();
             }
             mounted_clients.clear();
+            media_dark?.removeEventListener('change', on_system_theme_change);
+
         },
     };
 }

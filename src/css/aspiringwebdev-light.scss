@@ -1,0 +1,27 @@
+@use "theme" with ($col1: #f0f4f8,
+    $col2: #ffffff,
+    $highlight: #d0dce8,
+    $iconsize: 24px,
+    $text: #0f172a,
+    $border: #394a6d,
+    $hover: #e4ebf2,
+    $even-row: #f7fafc,
+    $tagged: #d0dce8,
+    $tagged-hover: #bfd0e2,
+    $accent-text: #00668c,
+    $destructive: #d93025,
+    $input-bg: #ffffff,
+    $rounded: false,
+);
+
+@use "include/app";
+@use "include/browser";
+@use "include/custom-select";
+@use "include/settings";
+@use "include/client";
+@use "include/window";
+
+body {
+    font-family: monospace;
+    color: #0f172a;
+}

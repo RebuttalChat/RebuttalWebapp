@@ -54,6 +54,9 @@ type SettingsRefKey =
     | 'settingsstreamrateoutput'
     | 'settingstheme'
     | 'settingsthemelist'
+    | 'settingsthememodeauto'
+    | 'settingsthememodedark'
+    | 'settingsthememodelight'
     | 'settingsfont'
     | 'settingsfontlist'
     | 'settingsappearancehidedupename'
@@ -173,6 +176,23 @@ export function mount_client_settings_view(deps: ClientSettingsViewDeps): Client
     const theme_select = bind_custom_select(refs.settingstheme, refs.settingsthemelist, (theme) => {
         patch_settings({ theme });
     });
+    const mode_auto_radio = refs.settingsthememodeauto as HTMLInputElement;
+    const mode_dark_radio = refs.settingsthememodedark as HTMLInputElement;
+    const mode_light_radio = refs.settingsthememodelight as HTMLInputElement;
+    console.log('[theme-debug] radios:', { mode_auto_radio, mode_dark_radio, mode_light_radio });
+    mode_auto_radio.onchange = () => {
+        console.log('[theme-debug] radio change: auto', mode_auto_radio.checked);
+        if (mode_auto_radio.checked) patch_settings({ theme_mode: 'auto' });
+    };
+    mode_dark_radio.onchange = () => {
+        console.log('[theme-debug] radio change: dark', mode_dark_radio.checked);
+        if (mode_dark_radio.checked) patch_settings({ theme_mode: 'dark' });
+    };
+    mode_light_radio.onchange = () => {
+        console.log('[theme-debug] radio change: light', mode_light_radio.checked);
+        if (mode_light_radio.checked) patch_settings({ theme_mode: 'light' });
+    };
+
     const font_select = bind_custom_select(refs.settingsfont, refs.settingsfontlist, (font) => {
         patch_settings({ font });
     });
@@ -382,6 +402,9 @@ export function mount_client_settings_view(deps: ClientSettingsViewDeps): Client
     };
     const sync_all_controls = (s: AppSettingsSnapshot): void => {
         theme_select.sync_selected(s.theme);
+        mode_auto_radio.checked = s.theme_mode === 'auto';
+        mode_dark_radio.checked = s.theme_mode === 'dark';
+        mode_light_radio.checked = s.theme_mode === 'light';
         font_select.sync_selected(s.font ?? 'serif');
         mic_select.sync_selected(s.audio_device);
         cam_select.sync_selected(s.camera_device);

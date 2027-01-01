@@ -1,0 +1,25 @@
+@use "theme" with ($col1: #241a2e,
+    $col2: #16121e,
+    $highlight: #4a2844,
+    $iconsize: 32px,
+    $text: #f2e4f7,
+    $border: #8e5876,
+    $hover: #3b2647,
+    $even-row: #1f1628,
+    $tagged: #4a2844,
+    $tagged-hover: #5c3155,
+    $accent-text: #f4a8c8,
+    $input-bg: #1f1628,
+);
+
+@use "include/app";
+@use "include/browser";
+@use "include/custom-select";
+@use "include/settings";
+@use "include/client";
+@use "include/window";
+
+body {
+    font-family: 'Brush Script MT', cursive;
+    color: #f2e4f7;
+}

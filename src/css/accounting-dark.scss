@@ -1,0 +1,25 @@
+@use "theme" with ($col1: #241e19,
+    $col2: #181411,
+    $highlight: #3d3127,
+    $iconsize: 24px,
+    $text: #f2ece1,
+    $border: #8c735b,
+    $hover: #362c24,
+    $even-row: #1e1915,
+    $tagged: #3d3127,
+    $tagged-hover: #4b3c30,
+    $accent-text: #d6a87c,
+    $input-bg: #1e1915,
+);
+
+@use "include/app";
+@use "include/browser";
+@use "include/custom-select";
+@use "include/settings";
+@use "include/client";
+@use "include/window";
+
+body {
+    font-family: Tahoma, sans-serif;
+    color: #f2ece1;
+}

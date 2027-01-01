@@ -10,7 +10,28 @@ import type {
     ProfileUUID,
     SavedProfile,
     Theme,
+    ThemeMode,
 } from './types';
+
+export function resolve_theme_variant(theme: string, theme_mode: ThemeMode): string {
+    const prefers_dark =
+        theme_mode === 'dark' ||
+        (theme_mode === 'auto' &&
+            typeof window !== 'undefined' &&
+            Boolean(window.matchMedia?.('(prefers-color-scheme: dark)').matches));
+
+    if (theme === 'accounting') {
+        return prefers_dark ? 'accounting-dark' : 'accounting';
+    }
+    if (theme === 'aspiringwebdev') {
+        return prefers_dark ? 'aspiringwebdev' : 'aspiringwebdev-light';
+    }
+    if (theme === 'bubblegum') {
+        return prefers_dark ? 'bubblegum-dark' : 'bubblegum';
+    }
+    return theme;
+}
+
 
 export const default_themes: Theme[] = [
     {
@@ -35,6 +56,7 @@ export const default_app_settings: AppSettingsSnapshot = {
     detect_talking: true,
     detect_talking_level: 0.02,
     theme: 'bubblegum',
+    theme_mode: 'auto',
     sound_theme: 'default',
     font: null,
     sfx_volume: 1.0,
