@@ -8,9 +8,9 @@ import type {
 import client_template_announcement from '../../templates/client-announcement.html';
 import type { AppEngine } from '../app/types';
 import type { ClientEngine } from '../client/types';
-import { resolve_asset_url } from '../client_helpers';
 import { hydrate_template, type HydratedTemplate } from './dom';
 import { create_message_renderer } from './message_view';
+import { resolve_asset_url } from '../client/client_engine';
 
 export interface AnnouncementViewDeps {
     app: AppEngine;
@@ -44,6 +44,7 @@ type AnnouncementRefKey =
 
 export interface AnnouncementView {
     sync_composer_visibility(): void;
+    jump_to_message(ref: v1_shared_message_reference): void;
     dispose(): void;
 }
 
@@ -82,6 +83,23 @@ function group_announcements(
 export function mount_announcement_view(deps: AnnouncementViewDeps): AnnouncementView {
     const post_nodes = new Map<string, HydratedTemplate<AnnouncementRefKey>>();
     let active_room_id: RoomUUID | null = null;
+    let loading_older_for_seg: number | null = null;
+    let pending_jump_ref: v1_shared_message_reference | null = null;
+
+    const highlight_element = (el: HTMLElement): void => {
+        requestAnimationFrame(() => {
+            el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        });
+        el.classList.remove('message-jump-highlight');
+        void el.offsetWidth;
+        el.classList.add('message-jump-highlight');
+        const clear_highlight = () => {
+            el.classList.remove('message-jump-highlight');
+            el.removeEventListener('animationend', clear_highlight);
+        };
+        el.addEventListener('animationend', clear_highlight, { once: true });
+    };
+
 
     const handle_reply_clicked = (ref: v1_shared_message_reference): void => {
         deps.on_reply_clicked?.(ref);
@@ -233,7 +251,12 @@ export function mount_announcement_view(deps: AnnouncementViewDeps): Announcemen
         const room = deps.client.get_current_view();
         if (!room || room.type !== 'announcement') {
             active_room_id = null;
+            loading_older_for_seg = null;
             return;
+        }
+        const is_room_switch = active_room_id !== room.id;
+        if (is_room_switch) {
+            loading_older_for_seg = null;
         }
         active_room_id = room.id;
         sync_composer_visibility();
@@ -242,8 +265,15 @@ export function mount_announcement_view(deps: AnnouncementViewDeps): Announcemen
             deps.announcement_container.replaceChildren();
             return;
         }
+        const prev_scroll_height = deps.announcement_container.scrollHeight;
+        const prev_scroll_top = deps.announcement_container.scrollTop;
+
         const all_messages: v1_shared_message_real[] = [];
         const sorted_keys = [...msg_state.segments.keys()].sort((a, b) => a - b);
+        const earliest_seg = sorted_keys.length > 0 ? sorted_keys[0] : null;
+        if (earliest_seg !== null && loading_older_for_seg !== null && earliest_seg < loading_older_for_seg) {
+            loading_older_for_seg = null;
+        }
         for (const seg_key of sorted_keys) {
             const seg = msg_state.segments.get(seg_key);
             if (seg) {
@@ -276,6 +306,33 @@ export function mount_announcement_view(deps: AnnouncementViewDeps): Announcemen
             feed.appendChild(thread);
         }
         deps.announcement_container.replaceChildren(feed);
+        if (!is_room_switch && prev_scroll_top > 0 && deps.announcement_container.scrollHeight > prev_scroll_height) {
+            deps.announcement_container.scrollTop =
+                prev_scroll_top + (deps.announcement_container.scrollHeight - prev_scroll_height);
+        }
+
+        if (pending_jump_ref && pending_jump_ref.room_id === room.id) {
+            const target = deps.announcement_container.querySelector<HTMLElement>(
+                `[data-room-id="${pending_jump_ref.room_id}"][data-msg-idx="${pending_jump_ref.idx}"]`,
+            );
+            if (target) {
+                pending_jump_ref = null;
+                highlight_element(target);
+                return;
+            }
+            if (earliest_seg !== null && earliest_seg > 0) {
+                if (loading_older_for_seg !== earliest_seg) {
+                    loading_older_for_seg = earliest_seg;
+                    void deps.client.dispatch({
+                        type: 'CLIENT_LOAD_OLDER_MESSAGES',
+                        room_id: room.id,
+                    });
+                }
+                return;
+            }
+            pending_jump_ref = null;
+        }
+
         if (all_messages.length > 0) {
             const highest_idx = all_messages[all_messages.length - 1].ref.idx;
             requestAnimationFrame(() => {
@@ -286,13 +343,32 @@ export function mount_announcement_view(deps: AnnouncementViewDeps): Announcemen
             });
         }
         if (
-            sorted_keys.length > 0 &&
-            sorted_keys[0] > 0 &&
-            deps.announcement_container.scrollHeight <= deps.announcement_container.clientHeight
+            earliest_seg !== null &&
+            earliest_seg > 0 &&
+            (deps.announcement_container.scrollHeight <= deps.announcement_container.clientHeight ||
+                deps.announcement_container.scrollTop < 60) &&
+            loading_older_for_seg !== earliest_seg
         ) {
+            loading_older_for_seg = earliest_seg;
             void deps.client.dispatch({
                 type: 'CLIENT_LOAD_OLDER_MESSAGES',
                 room_id: room.id,
+            });
+        }
+    };
+
+    deps.announcement_container.onscroll = () => {
+        if (!active_room_id || deps.announcement_container.scrollTop >= 60) {
+            return;
+        }
+        const msg_state = deps.client.get_room_messages(active_room_id);
+        const sorted = msg_state ? [...msg_state.segments.keys()].sort((a, b) => a - b) : [];
+        const earliest = sorted.length > 0 ? sorted[0] : null;
+        if (earliest !== null && earliest > 0 && loading_older_for_seg !== earliest) {
+            loading_older_for_seg = earliest;
+            void deps.client.dispatch({
+                type: 'CLIENT_LOAD_OLDER_MESSAGES',
+                room_id: active_room_id,
             });
         }
     };
@@ -339,9 +415,23 @@ export function mount_announcement_view(deps: AnnouncementViewDeps): Announcemen
             }
         }),
     ];
+    const jump_to_message = (ref: v1_shared_message_reference): void => {
+        pending_jump_ref = ref;
+        if (active_room_id !== ref.room_id) {
+            void deps.client.dispatch({
+                type: 'CLIENT_SELECT_ROOM',
+                room_id: ref.room_id,
+                follow_bottom: false,
+            });
+            return;
+        }
+        render();
+    };
+
     render();
     return {
         sync_composer_visibility,
+        jump_to_message,
         dispose: () => {
             for (const unsub of unsubs) {
                 unsub();
@@ -350,4 +440,5 @@ export function mount_announcement_view(deps: AnnouncementViewDeps): Announcemen
             messages_ui.clear();
         },
     };
+
 }

@@ -4,9 +4,9 @@ import client_template_attachment_img from '../../templates/client-attachment-im
 import client_template_fullscreen_image from '../../templates/client-fullscreen-image.html';
 import client_template_fullscreen_video from '../../templates/client-fullscreen-video.html';
 import { create_inline_audio_player, format_media_duration } from '../audio_player';
-import { resolve_asset_url } from '../client_helpers';
 import { hydrate_template } from './dom';
 import { open_fullscreen_media } from './fullscreen';
+import { resolve_asset_url } from '../client/client_engine';
 
 
 export function render_message_attachments(

@@ -30,7 +30,6 @@ import {
     type RoomMessageState,
     type SocketTransport,
 } from './types';
-import { resolve_asset_url } from '../client_helpers';
 
 const DEFAULT_DEVICE_DESCRIPTOR: v0_shared_device = {
     os: 'Web',
@@ -998,4 +997,14 @@ export function create_client_engine(deps: ClientEngineDeps): ClientEngine {
             emitter.clear();
         },
     };
+}
+
+export function resolve_asset_url(hostname: URL, is_electron: boolean, asset_path: string): string {
+    if (!asset_path) return '';
+    if (/^(https?:|data:|blob:)/i.test(asset_path)) return asset_path;
+    const normalized = asset_path.startsWith('/') ? asset_path : `/${asset_path}`;
+    if (is_electron && hostname) {
+        return `https://${hostname.host}${normalized}`;
+    }
+    return normalized;
 }

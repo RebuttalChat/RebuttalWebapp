@@ -15,6 +15,7 @@ import type { AppEngine } from '../app/types';
 import type { ClientEngine } from '../client/types';
 import { render_message_attachments } from './attachments';
 import { hydrate_template, type HydratedTemplate } from './dom';
+import { resolve_asset_url } from '../client/client_engine';
 
 type MessageRefKey =
     | 'time'
@@ -67,15 +68,7 @@ export interface MessageRenderer {
     clear(): void;
 }
 
-export function resolve_asset_url(hostname: URL, is_electron: boolean, asset_path: string): string {
-    if (!asset_path) return '';
-    if (/^(https?:|data:|blob:)/i.test(asset_path)) return asset_path;
-    const normalized = asset_path.startsWith('/') ? asset_path : `/${asset_path}`;
-    if (is_electron && hostname) {
-        return `https://${hostname.host}${normalized}`;
-    }
-    return normalized;
-}
+
 
 export function summarize_top_reacts(
     reacts: v1_shared_reacts,

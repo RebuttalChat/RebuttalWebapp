@@ -27,6 +27,7 @@ export interface TextViewDeps {
 
 export interface TextView {
     follow_bottom(): void;
+    jump_to_message(ref: v1_shared_message_reference): void;
     dispose(): void;
 }
 
@@ -36,6 +37,23 @@ export function mount_text_view(deps: TextViewDeps): TextView {
     let active_room_id: RoomUUID | null = null;
     let following_bottom = true;
     let skip_scroll_calc = false;
+    let loading_older_for_seg: number | null = null;
+    let pending_jump_ref: v1_shared_message_reference | null = null;
+
+    const highlight_element = (el: HTMLElement): void => {
+        requestAnimationFrame(() => {
+            el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        });
+        el.classList.remove('message-jump-highlight');
+        void el.offsetWidth;
+        el.classList.add('message-jump-highlight');
+        const clear_highlight = () => {
+            el.classList.remove('message-jump-highlight');
+            el.removeEventListener('animationend', clear_highlight);
+        };
+        el.addEventListener('animationend', clear_highlight, { once: true });
+    };
+
 
     const flush_seen = (room_id: RoomUUID): void => {
         const room_state = deps.client.get_room_messages(room_id);
@@ -64,8 +82,10 @@ export function mount_text_view(deps: TextViewDeps): TextView {
             return;
         }
 
-        if (active_room_id !== room.id) {
+        const is_room_switch = active_room_id !== room.id;
+        if (is_room_switch) {
             active_room_id = room.id;
+            loading_older_for_seg = null;
             deps.scroller.replaceChildren(deps.load_more_banner);
         }
 
@@ -74,12 +94,20 @@ export function mount_text_view(deps: TextViewDeps): TextView {
             return;
         }
 
+        const prev_scroll_height = deps.scroller.scrollHeight;
+        const prev_scroll_top = deps.scroller.scrollTop;
+
         const users_by_seen_idx = messages_ui.build_seen_index(room.id);
         const hide_dup = deps.app.get_settings().hide_duplicate_name;
         const sorted_keys = [...msg_state.segments.keys()].sort((a, b) => a - b);
+        const earliest_seg = sorted_keys.length > 0 ? sorted_keys[0] : null;
+
+        if (earliest_seg !== null && loading_older_for_seg !== null && earliest_seg < loading_older_for_seg) {
+            loading_older_for_seg = null;
+        }
 
         deps.load_more_banner.style.display =
-            sorted_keys.length > 0 && sorted_keys[0] === 0 ? 'none' : '';
+            earliest_seg === null || earliest_seg === 0 ? 'none' : '';
 
         let prev_user: UserUUID | null = null;
         for (const seg_key of sorted_keys) {
@@ -108,17 +136,6 @@ export function mount_text_view(deps: TextViewDeps): TextView {
 
         requestAnimationFrame(() => flush_seen(room.id));
 
-        if (
-            sorted_keys.length > 0 &&
-            sorted_keys[0] > 0 &&
-            deps.scroller.clientHeight >= deps.scroller.scrollHeight
-        ) {
-            void deps.client.dispatch({
-                type: 'CLIENT_LOAD_OLDER_MESSAGES',
-                room_id: room.id,
-            });
-        }
-
         if (following_bottom) {
             skip_scroll_calc = true;
             deps.scroller.scrollTo({
@@ -126,6 +143,47 @@ export function mount_text_view(deps: TextViewDeps): TextView {
                 behavior: smooth_scroll ? 'smooth' : 'auto',
             });
             deps.scroll_bottom_btn.style.display = 'none';
+        } else if (!is_room_switch && deps.scroller.scrollHeight > prev_scroll_height) {
+            skip_scroll_calc = true;
+            deps.scroller.scrollTop = prev_scroll_top + (deps.scroller.scrollHeight - prev_scroll_height);
+        }
+
+        if (pending_jump_ref && pending_jump_ref.room_id === room.id) {
+            const target = deps.scroller.querySelector<HTMLElement>(
+                `.message[data-room-id="${pending_jump_ref.room_id}"][data-msg-idx="${pending_jump_ref.idx}"]`,
+            );
+            if (target) {
+                pending_jump_ref = null;
+                following_bottom = false;
+                deps.scroll_bottom_btn.style.display = '';
+                highlight_element(target);
+                return;
+            }
+            if (earliest_seg !== null && earliest_seg > 0) {
+                if (loading_older_for_seg !== earliest_seg) {
+                    loading_older_for_seg = earliest_seg;
+                    void deps.client.dispatch({
+                        type: 'CLIENT_LOAD_OLDER_MESSAGES',
+                        room_id: room.id,
+                    });
+                }
+                return;
+            }
+            pending_jump_ref = null;
+        }
+
+        if (
+            earliest_seg !== null &&
+            earliest_seg > 0 &&
+            (deps.scroller.clientHeight >= deps.scroller.scrollHeight ||
+                (!following_bottom && deps.scroller.scrollTop < 60)) &&
+            loading_older_for_seg !== earliest_seg
+        ) {
+            loading_older_for_seg = earliest_seg;
+            void deps.client.dispatch({
+                type: 'CLIENT_LOAD_OLDER_MESSAGES',
+                room_id: room.id,
+            });
         }
     };
 
@@ -143,12 +201,30 @@ export function mount_text_view(deps: TextViewDeps): TextView {
             flush_seen(active_room_id);
         }
         if (deps.scroller.scrollTop < 60 && active_room_id) {
-            void deps.client.dispatch({
-                type: 'CLIENT_LOAD_OLDER_MESSAGES',
-                room_id: active_room_id,
-            });
+            const msg_state = deps.client.get_room_messages(active_room_id);
+            const sorted = msg_state ? [...msg_state.segments.keys()].sort((a, b) => a - b) : [];
+            const earliest = sorted.length > 0 ? sorted[0] : null;
+            if (earliest !== null && earliest > 0 && loading_older_for_seg !== earliest) {
+                loading_older_for_seg = earliest;
+                void deps.client.dispatch({
+                    type: 'CLIENT_LOAD_OLDER_MESSAGES',
+                    room_id: active_room_id,
+                });
+            }
         }
     };
+    const handle_media_resized = (e: Event): void => {
+        const target = e.target;
+        if (!(target instanceof HTMLImageElement || target instanceof HTMLVideoElement)) {
+            return;
+        }
+        if (following_bottom) {
+            skip_scroll_calc = true;
+            deps.scroller.scrollTop = deps.scroller.scrollHeight;
+        }
+    };
+    deps.scroller.addEventListener('load', handle_media_resized, true);
+    deps.scroller.addEventListener('loadeddata', handle_media_resized, true);
 
     deps.scroll_bottom_btn.onclick = () => {
         following_bottom = true;
@@ -163,6 +239,7 @@ export function mount_text_view(deps: TextViewDeps): TextView {
     };
 
     const unsubs = [
+
         deps.client.on('client:view_changed', ({ follow_bottom }) => {
             following_bottom = follow_bottom;
             render_current_room(false);
@@ -194,16 +271,34 @@ export function mount_text_view(deps: TextViewDeps): TextView {
 
     render_current_room(false);
 
+    const jump_to_message = (ref: v1_shared_message_reference): void => {
+        following_bottom = false;
+        pending_jump_ref = ref;
+        if (active_room_id !== ref.room_id) {
+            void deps.client.dispatch({
+                type: 'CLIENT_SELECT_ROOM',
+                room_id: ref.room_id,
+                follow_bottom: false,
+            });
+            return;
+        }
+        render_current_room(false);
+    };
+
     return {
         follow_bottom: () => {
             following_bottom = true;
         },
+        jump_to_message,
         dispose: () => {
+            deps.scroller.removeEventListener('load', handle_media_resized, true);
+            deps.scroller.removeEventListener('loadeddata', handle_media_resized, true);
             for (const unsub of unsubs) {
                 unsub();
             }
             segment_nodes.clear();
             messages_ui.clear();
         },
+
     };
 }

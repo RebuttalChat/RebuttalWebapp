@@ -10,10 +10,10 @@ import template_server_groups from '../../templates/server-settings-groups.html'
 import template_server_uploads from '../../templates/server-settings-uploads.html';
 import type { AppEngine } from '../app/types';
 import { ServerState, type ClientEngine } from '../client/types';
-import { resolve_asset_url } from '../client_helpers';
 import { hydrate_template } from './dom';
 import { open_confirm_modal } from './modals/confirm_modal';
 import type { WindowManager } from './window_manager';
+import { resolve_asset_url } from '../client/client_engine';
 
 const KNOWN_PROTOCOL_PERMISSIONS = [
     'createRoom',

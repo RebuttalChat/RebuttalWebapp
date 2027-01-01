@@ -14,7 +14,7 @@ import { format_media_duration } from '../audio_player';
 import type { ClientEngine } from '../client/types';
 import { hydrate_template } from './dom';
 import { create_voice_audio_pipeline } from '../sound_reader';
-import { resolve_asset_url } from './message_view';
+import { resolve_asset_url } from '../client/client_engine';
 
 export interface ComposerViewDeps {
     app: AppEngine;

@@ -39,7 +39,7 @@ import '@tensorflow/tfjs-backend-webgl';
 import { mount_composer_view } from './composer_view';
 import { open_create_invite_modal } from './modals/user_modals';
 import { mount_overlay_bridge } from './overlay_bridge';
-import { v1_shared_message_real } from 'rebuttal-protocol/iface/v1/shared.iface';
+import { v1_shared_message_real, v1_shared_message_reference } from 'rebuttal-protocol/iface/v1/shared.iface';
 
 type ClientRefKey =
     | 'client-view'
@@ -623,6 +623,14 @@ function mount_full_client(
             announcement_ui?.sync_composer_visibility();
         },
     });
+    const handle_jump_to_message = (ref: v1_shared_message_reference): void => {
+        const target_room = client.get_room(ref.room_id);
+        if (target_room?.type === 'announcement') {
+            announcement_ui.jump_to_message(ref);
+        } else {
+            text_ui.jump_to_message(ref);
+        }
+    };
     text_ui = mount_text_view({
         app,
         client,
@@ -636,6 +644,7 @@ function mount_full_client(
         },
         on_react_clicked: handle_react_clicked,
         on_reactions_overview: handle_reactions_overview,
+        on_jump_to_message: handle_jump_to_message,
         on_message_context_menu: (e, message) => {
             show_message_context_menu(client, wm, e, message);
         },
@@ -655,6 +664,7 @@ function mount_full_client(
         },
         on_react_clicked: handle_react_clicked,
         on_reactions_overview: handle_reactions_overview,
+        on_jump_to_message: handle_jump_to_message,
         on_message_context_menu: (e, message) => {
             show_message_context_menu(client, wm, e, message);
         },

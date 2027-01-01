@@ -285,3 +285,4 @@ export function mount_client_shell(deps: ClientShellDeps): MountedClientSlot {
         },
     };
 }
+
