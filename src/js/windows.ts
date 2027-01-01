@@ -1,3 +1,5 @@
+
+// eslint-disable-next-line @typescript-eslint/naming-convention
 import * as QRCode from 'qrcode';
 import {
     UserUUID,

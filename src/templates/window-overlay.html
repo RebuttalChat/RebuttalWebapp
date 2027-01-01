@@ -1,15 +1,16 @@
 <div id="{{client}}-window-backdrop" class="window-backdrop" style="display: none;">
-    <div class="window-card">
+    <div data-ref="card" class="window-card">
         <div class="window-header">
-            <div class="window-title"></div>
-            <button type="button" class="window-bell-btn" title="Auto-focus when updated"><img
-                    src="img/{{theme}}/bellon.svg" data-src="bellon.svg" alt="Auto-focus"
+            <div data-ref="title" class="window-title"></div>
+            <button data-ref="bell-btn" type="button" class="window-bell-btn" title="Auto-focus when updated"><img
+                    data-ref="bell-icon" src="img/{{theme}}/bellon.svg" data-src="bellon.svg" alt="Auto-focus"
                     class="window-control-button"></button>
-            <button type="button" class="window-close-btn" title="Close"><img src="img/{{theme}}/cross.svg"
-                    data-src="cross.svg" alt="Close" class="window-control-button"></button>
+            <button data-ref="close-btn" type="button" class="window-close-btn" title="Close"><img data-ref="close-icon"
+                    src="img/{{theme}}/cross.svg" data-src="cross.svg" alt="Close"
+                    class="window-control-button"></button>
 
         </div>
-        <div class="window-body"></div>
-        <div class="window-actions" style="display: none;"></div>
+        <div data-ref="body" class="window-body"></div>
+        <div data-ref="actions" class="window-actions" style="display: none;"></div>
     </div>
 </div>

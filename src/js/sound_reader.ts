@@ -1,10 +1,23 @@
+import { AppSettings } from "./types";
 export interface VoiceAudioPipeline {
     stream: MediaStream;
     is_talking(): boolean;
     teardown(): void;
 }
 
-export function create_voice_audio_pipeline(raw_stream: MediaStream): VoiceAudioPipeline {
+export interface AudioPipelineOptions {
+    get_settings?: () => {
+        audio_noise_suppress: boolean;
+        detect_talking: boolean;
+        detect_talking_level: number;
+    };
+    on_talking_change?: (talking: boolean) => void;
+}
+
+export function create_voice_audio_pipeline(
+    raw_stream: MediaStream,
+    options?: AudioPipelineOptions,
+): VoiceAudioPipeline {
     const ctx = new AudioContext();
     const source = ctx.createMediaStreamSource(raw_stream);
 
@@ -33,6 +46,7 @@ export function create_voice_audio_pipeline(raw_stream: MediaStream): VoiceAudio
     analyser.connect(gate_gain);
     gate_gain.connect(compressor);
     compressor.connect(dest);
+
     const samples = new Float32Array(analyser.fftSize);
     let talking = false;
     let last_voice_at = 0;
@@ -42,9 +56,24 @@ export function create_voice_audio_pipeline(raw_stream: MediaStream): VoiceAudio
     const interval_id = window.setInterval(() => {
         if (!active) return;
 
-        const settings = window.rebuttal_app?.get_settings();
-        const noise_suppress = settings?.get_audio_noise_suppress() ?? false;
-        const detect_talking = settings?.get_detect_talking() ?? false;
+        const v2_settings = options?.get_settings?.();
+        const legacy_app = window.rebuttal_app;
+        let legacy_settings: AppSettings | undefined = undefined;
+        if ('get_settings' in legacy_app) {
+            legacy_settings = legacy_app.get_settings();
+        }
+        const noise_suppress =
+            v2_settings?.audio_noise_suppress ??
+            legacy_settings?.get_audio_noise_suppress() ??
+            false;
+        const detect_talking =
+            v2_settings?.detect_talking ??
+            legacy_settings?.get_detect_talking() ??
+            false;
+        const raw_level =
+            v2_settings?.detect_talking_level ??
+            legacy_settings?.get_detect_talking_level() ??
+            0.02;
 
         highpass.frequency.value = noise_suppress ? 85 : 10;
 
@@ -55,12 +84,8 @@ export function create_voice_audio_pipeline(raw_stream: MediaStream): VoiceAudio
             if (abs > peak) peak = abs;
         }
 
-        const ui_threshold = detect_talking
-            ? Math.max(0.005, settings?.get_detect_talking_level() ?? 0.02)
-            : 0.02;
-        const gate_threshold = detect_talking
-            ? ui_threshold * 0.7
-            : 0.008;
+        const ui_threshold = detect_talking ? Math.max(0.005, raw_level) : 0.02;
+        const gate_threshold = detect_talking ? ui_threshold * 0.7 : 0.008;
 
         const now = performance.now();
         if (peak >= gate_threshold) {
@@ -68,11 +93,9 @@ export function create_voice_audio_pipeline(raw_stream: MediaStream): VoiceAudio
         }
         talking = peak >= ui_threshold;
 
-        const gate_open = talking || (now - last_voice_at) < hold_ms;
+        const gate_open = talking || now - last_voice_at < hold_ms;
         const gate_enabled = detect_talking || noise_suppress;
-        const target_gain = !gate_enabled || gate_open
-            ? 1.0
-            : (detect_talking ? 0.0 : 0.18);
+        const target_gain = !gate_enabled || gate_open ? 1.0 : detect_talking ? 0.0 : 0.18;
         const time_constant = target_gain > gate_gain.gain.value ? 0.005 : 0.12;
         gate_gain.gain.setTargetAtTime(target_gain, ctx.currentTime, time_constant);
     }, 25);
@@ -96,8 +119,11 @@ export function create_voice_audio_pipeline(raw_stream: MediaStream): VoiceAudio
     };
 }
 
-export function create_sound_reader(src: MediaStream): MediaStream {
-    const pipeline = create_voice_audio_pipeline(src);
+export function create_sound_reader(
+    src: MediaStream,
+    options?: AudioPipelineOptions,
+): MediaStream {
+    const pipeline = create_voice_audio_pipeline(src, options);
     let last_talking: boolean | null = null;
 
     const timer_id = window.setInterval(() => {
@@ -106,9 +132,15 @@ export function create_sound_reader(src: MediaStream): MediaStream {
             return;
         }
         last_talking = talking;
-        for (const client of window.rebuttal_app.get_all_clients()) {
-            if (client.get_current_voice_room() != null) {
-                client.send.peer_device_state({ talking });
+        if (options?.on_talking_change) {
+            options.on_talking_change(talking);
+            return;
+        }
+        if ('get_all_clients' in window.rebuttal_app) {
+            for (const client of window.rebuttal_app?.get_all_clients() ?? []) {
+                if (client.get_current_voice_room() != null) {
+                    client.send.peer_device_state({ talking });
+                }
             }
         }
     }, 200);

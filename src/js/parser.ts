@@ -1,3 +1,5 @@
+
+// eslint-disable-next-line @typescript-eslint/naming-convention
 export interface parserInterface {
     parse: (message: string) => HTMLSpanElement;
     process: (output: HTMLSpanElement, message_section: string, applied_classes: string[]) => HTMLSpanElement;

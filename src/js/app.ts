@@ -10,7 +10,6 @@ import {
     type AudioList,
     type AppHTML,
     type ClientCredentials,
-    type exact_device,
     type RebuttalClientInternal,
     type SavedProfile,
 } from "./types.ts";
@@ -285,9 +284,7 @@ export function create_app(no_init = false) {
             return this.allow_livestream_audio;
         },
         create_audio_constraints() {
-            let device_id: string | undefined | null | exact_device = this.get_settings().get_audio_device();
-            device_id = (device_id === 'undefined') ? 'none' : device_id;
-            device_id = (device_id !== 'none') ? { exact: device_id } : undefined;
+            const device_id: string | undefined = this.get_settings().get_audio_device();
             const a = {
                 sampleSize: 16,
                 channelCount: 1,
@@ -298,9 +295,7 @@ export function create_app(no_init = false) {
             return a;
         },
         create_video_constraints() {
-            let device_id: string | undefined | null | exact_device = this.get_settings().get_camera_device();
-            device_id = (device_id === 'undefined') ? 'none' : device_id;
-            device_id = (device_id !== 'none') ? { exact: device_id } : undefined;
+            const device_id: string | undefined = this.get_settings().get_camera_device();
             const a = {
                 width: { min: 640, ideal: 1280 },
                 height: { min: 400, ideal: 720 },
@@ -1031,14 +1026,14 @@ export function create_app(no_init = false) {
                         return {
                             in_electron: true,
                             in_voice: false,
-                            connection_id: null,
+                            profile_id: null,
                             my_peer_id: null,
                             max_videos: st.get_overlay_max_videos(),
                             show_own_video: st.get_overlay_show_own_video(),
                             ordered_peer_ids: [],
                         };
                     }
-                    const internal = active_voice_client as RebuttalClientInternal;
+                    const internal = active_voice_client as import("./types").RebuttalClientInternal;
                     const voice_room = active_voice_client.get_current_voice_room();
                     const stage_focused = voice_room?.type === 'stage' ? new Set(voice_room.focused) : null;
                     const remote_ids = Array.from(internal.peers.entries())
@@ -1052,7 +1047,7 @@ export function create_app(no_init = false) {
                     return {
                         in_electron: true,
                         in_voice: true,
-                        connection_id: active_voice_client.get_connection_id(),
+                        profile_id: active_voice_client.get_connection_id(),
                         my_peer_id: my_id,
                         max_videos: st.get_overlay_max_videos(),
                         show_own_video: st.get_overlay_show_own_video(),

@@ -34,7 +34,7 @@ export function start_overlay_video_sampler(
     get_snapshot: () => {
         in_electron: boolean;
         in_voice: boolean;
-        connection_id: string | null;
+        profile_id: string | null;
         my_peer_id: string | null;
         max_videos: number;
         show_own_video: boolean;
@@ -48,7 +48,7 @@ export function start_overlay_video_sampler(
         if (
             !snap.in_electron ||
             !snap.in_voice ||
-            !snap.connection_id ||
+            !snap.profile_id ||
             snap.max_videos <= 0 ||
             document.hasFocus()
         ) {
@@ -67,7 +67,7 @@ export function start_overlay_video_sampler(
             if (next_active.size >= snap.max_videos) break;
             if (!snap.show_own_video && peer_id === snap.my_peer_id) continue;
 
-            const pair_el = document.getElementById(`${snap.connection_id}-video-pair-${peer_id}`);
+            const pair_el = document.getElementById(`${snap.profile_id}-video-pair-${peer_id}`);
             if (!pair_el) continue;
 
             const live_vid = pair_el.querySelector<HTMLVideoElement>("video.livestreamvideo");

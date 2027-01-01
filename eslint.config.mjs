@@ -1,26 +1,39 @@
 import { defineConfig, globalIgnores } from "eslint/config";
-import js from "@eslint/js";
-import globals from "globals";
 import tseslint from "typescript-eslint";
 import eslint from "@eslint/js";
 import jest from "eslint-plugin-jest";
+import { importX } from "eslint-plugin-import-x";
 
 export default defineConfig([
-  globalIgnores(["dist/**", "*.mjs", "*.js"]),
-
+  globalIgnores(["dist/**", "*.mjs", "*.js", "protocol/**"]),
+  eslint.configs.recommended,
+  tseslint.configs.recommendedTypeChecked,
+  {
+    languageOptions: {
+      parserOptions: {
+        projectService: {
+          allowDefaultProject: ["test/*.ts"],
+        },
+      },
+    },
+  },
   {
     files: ["**/*.ts"],
+    plugins: {
+      "import-x": importX,
+    },
     rules: {
-      'no-unused-vars': 'off',
-      '@typescript-eslint/no-unused-vars': [
-        'error',
+      "import-x/first": "error",
+      "no-unused-vars": "off",
+      "@typescript-eslint/no-unused-vars": [
+        "error",
         {
-          args: 'all',
-          argsIgnorePattern: '^_',
-          caughtErrors: 'all',
-          caughtErrorsIgnorePattern: '^_',
-          destructuredArrayIgnorePattern: '^_',
-          varsIgnorePattern: '^_',
+          args: "all",
+          argsIgnorePattern: "^_",
+          caughtErrors: "all",
+          caughtErrorsIgnorePattern: "^_",
+          destructuredArrayIgnorePattern: "^_",
+          varsIgnorePattern: "^_",
         },
       ],
       "@typescript-eslint/no-misused-promises": "error",
@@ -28,14 +41,32 @@ export default defineConfig([
       "@typescript-eslint/naming-convention": [
         "error",
         {
-          selector: "variableLike",
+          selector: "default",
           format: ["snake_case"],
-          leadingUnderscore: 'allow',
+          leadingUnderscore: "allow",
         },
         {
-          selector: "method",
-          format: ["snake_case"],
-          leadingUnderscore: 'allow'
+          selector: "variable",
+          modifiers: ["const"],
+          format: ["snake_case", "UPPER_CASE"],
+          leadingUnderscore: "allow",
+        },
+        {
+          selector: "typeLike",
+          format: ["PascalCase"],
+        },
+        {
+          selector: "enumMember",
+          format: ["UPPER_CASE"],
+        },
+        {
+          selector: [
+            "objectLiteralProperty",
+            "objectLiteralMethod",
+            "typeProperty",
+            "classicAccessor",
+          ],
+          format: null,
         },
       ],
     },
@@ -45,6 +76,8 @@ export default defineConfig([
     ...jest.configs["flat/recommended"],
     rules: {
       ...jest.configs["flat/recommended"].rules,
+      "@typescript-eslint/unbound-method": "off",
+      "jest/unbound-method": "error",
       "jest/consistent-test-it": "warn",
       "jest/expect-expect": "warn",
       "jest/max-nested-describe": 1,
@@ -55,17 +88,6 @@ export default defineConfig([
       "jest/prefer-to-have-length": "warn",
       "jest/require-to-throw-message": "warn",
       "jest/no-done-callback": "off",
-    },
-  },
-  eslint.configs.recommended,
-  tseslint.configs.recommendedTypeChecked,
-  {
-    languageOptions: {
-      parserOptions: {
-        projectService: {
-          allowDefaultProject: ["test/*.ts"],
-        },
-      },
     },
   },
 ]);

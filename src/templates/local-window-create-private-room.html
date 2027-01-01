@@ -1,0 +1,20 @@
+<div class="window-vstack">
+    <div class="window-field">
+        <label class="window-label" for="{{client}}-local-private-room-type">Room type</label>
+        <select data-ref="room-type" id="{{client}}-local-private-room-type">
+            <option value="text">Text</option>
+            <option value="voice">Voice</option>
+            <option value="stage">Stage</option>
+            <option value="announcement">Announcement</option>
+        </select>
+    </div>
+    <div class="window-field">
+        <label class="window-label" for="{{client}}-local-private-room-name">Room name (optional)</label>
+        <input data-ref="room-name" type="text" id="{{client}}-local-private-room-name"
+            placeholder="Optional custom title">
+    </div>
+    <div class="window-field">
+        <label class="window-label">Select participants</label>
+        <div data-ref="members-list" class="window-section-body" style="max-height: 180px; overflow-y: auto;"></div>
+    </div>
+</div>

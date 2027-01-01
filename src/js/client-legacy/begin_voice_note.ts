@@ -1,5 +1,5 @@
-import { format_media_duration } from "../audio_player";
-import { RebuttalClientInternal } from "../types";
+import { format_media_duration } from "../audio_player.ts";
+import { RebuttalClientInternal } from "../types.ts";
 import { start_voice_note_recording } from '../voice_recorder.ts';
 
 export async function begin_voice_note(this: RebuttalClientInternal) {

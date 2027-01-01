@@ -1,27 +1,30 @@
-<div class="videopair" id="{{client}}-video-pair-{{userid}}" data-userid="{{userid}}">
-    <div class="videodiv" id="{{client}}-video-container-{{userid}}">
-        <video id="{{client}}-video-{{userid}}" autoPlay="true" playsInline="true" volume="{{uservolume}}"
-            class="videovideo" height="250" width="444"></video>
-        <canvas height="250" width="444" hidden="true" id="{{client}}-blur-{{userid}}"></canvas>
-        <div class="videouserinfo" id="{{client}}-video-info-{{userid}}">
-            <img class="videoavatar" id="{{client}}-video-avatar-{{userid}}" src="{{avatar}}" alt="">
-            <span class="videoname" id="{{client}}-video-name-{{userid}}"></span>
+<div data-ref="video-pair" class="videopair" id="{{client}}-video-pair-{{userid}}" data-userid="{{userid}}">
+    <div data-ref="video-container" class="videodiv" id="{{client}}-video-container-{{userid}}">
+        <video data-ref="video" id="{{client}}-video-{{userid}}" autoPlay="true" playsInline="true"
+            volume="{{uservolume}}" class="videovideo" height="250" width="444"></video>
+        <canvas data-ref="blur" height="250" width="444" hidden="true" id="{{client}}-blur-{{userid}}"></canvas>
+        <div data-ref="video-info" class="videouserinfo" id="{{client}}-video-info-{{userid}}">
+            <img data-ref="video-avatar" class="videoavatar" id="{{client}}-video-avatar-{{userid}}" src="{{avatar}}"
+                alt="">
+            <span data-ref="video-name" class="videoname" id="{{client}}-video-name-{{userid}}"></span>
         </div>
-        <div class="videonamelabel" id="{{client}}-video-label-{{userid}}"></div>
-        <img src="img/{{theme}}/webcamoff.svg" id="{{client}}-novideo-{{userid}}" class="videonovideo"
-            data-src="webcamoff.svg" alt="has no video" title="No video">
-        <img src="img/{{theme}}/micoff.svg" id="{{client}}-noaudio-{{userid}}" class="videonoaudio" alt="has no audio"
-            data-src="micoff.svg" title="No audio">
-        <img src="img/{{theme}}/noconnection.svg" id="{{client}}-noconn-{{userid}}" class="videonoconn"
-            data-src="noconnection.svg" alt="not connected" title="No connection">
+        <div data-ref="video-label" class="videonamelabel" id="{{client}}-video-label-{{userid}}"></div>
+        <img data-ref="novideo" src="img/{{theme}}/webcamoff.svg" id="{{client}}-novideo-{{userid}}"
+            class="videonovideo" data-src="webcamoff.svg" alt="has no video" title="No video">
+        <img data-ref="noaudio" src="img/{{theme}}/micoff.svg" id="{{client}}-noaudio-{{userid}}" class="videonoaudio"
+            alt="has no audio" data-src="micoff.svg" title="No audio">
+        <img data-ref="noconn" src="img/{{theme}}/noconnection.svg" id="{{client}}-noconn-{{userid}}"
+            class="videonoconn" data-src="noconnection.svg" alt="not connected" title="No connection">
     </div>
-    <div class="livediv" id="{{client}}-livestream-container-{{userid}}">
-        <video id="{{client}}-live-{{userid}}" autoPlay="true" playsInline="true" class="livestreamvideo"></video>
-        <div id="{{client}}-live-message-{{userid}}" class="livestreamavailable">
-            <img class="videoavatar" id="{{client}}-live-avatar-{{userid}}" src="{{avatar}}" alt="">
-            <span class="videoname" id="{{client}}-live-title-{{userid}}"></span>
+    <div data-ref="livestream-container" class="livediv" id="{{client}}-livestream-container-{{userid}}">
+        <video data-ref="live" id="{{client}}-live-{{userid}}" autoPlay="true" playsInline="true"
+            class="livestreamvideo"></video>
+        <div data-ref="live-message" id="{{client}}-live-message-{{userid}}" class="livestreamavailable">
+            <img data-ref="live-avatar" class="videoavatar" id="{{client}}-live-avatar-{{userid}}" src="{{avatar}}"
+                alt="">
+            <span data-ref="live-title" class="videoname" id="{{client}}-live-title-{{userid}}"></span>
             <button type="button" class="watchstreambutton">Click to watch</button>
         </div>
-        <div class="videonamelabel" id="{{client}}-live-label-{{userid}}"></div>
+        <div data-ref="live-label" class="videonamelabel" id="{{client}}-live-label-{{userid}}"></div>
     </div>
 </div>

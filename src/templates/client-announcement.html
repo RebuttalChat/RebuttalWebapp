@@ -1,21 +1,23 @@
 <div id="{{client}}-announcement-{{messageid}}" class="announcement-card">
     <div class="announcement-card-header">
-        <img class="messageavatar announcement-avatar">
-        <span class="messageusertext announcement-author"></span>
-        <span class="messagetime announcement-time"></span>
+        <img data-ref="avatar" class="messageavatar announcement-avatar">
+        <span data-ref="author" class="messageusertext announcement-author"></span>
+        <span data-ref="time" class="messagetime announcement-time"></span>
         <div class="messageactions announcement-actions">
-            <button type="button" class="messageactionbtn message-react-btn" title="Add reaction">☺</button>
-            <button type="button" class="messageactionbtn message-reply-btn" title="Comment on announcement">↩</button>
+            <button data-ref="react-btn" type="button" class="messageactionbtn message-react-btn"
+                title="Add reaction">☺</button>
+            <button data-ref="reply-btn" type="button" class="messageactionbtn message-reply-btn"
+                title="Comment on announcement">↩</button>
         </div>
     </div>
     <div class="announcement-card-body">
-        <div class="messagereplies" style="display: none;"></div>
-        <span class="messagemessage"></span>
-        <a class="messageurl"></a>
-        <div class="messageattachments" style="display: none;"></div>
+        <div data-ref="replies" class="messagereplies" style="display: none;"></div>
+        <span data-ref="body" class="messagemessage"></span>
+        <a data-ref="url" class="messageurl"></a>
+        <div data-ref="attachments" class="messageattachments" style="display: none;"></div>
     </div>
     <div class="announcement-card-footer">
-        <div class="messagereacts" style="display: none;"></div>
-        <div class="messageseen" style="display: none;"></div>
+        <div data-ref="reacts" class="messagereacts" style="display: none;"></div>
+        <div data-ref="seen" class="messageseen" style="display: none;"></div>
     </div>
 </div>

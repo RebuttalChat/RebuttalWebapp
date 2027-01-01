@@ -42,6 +42,7 @@ const config = {
       patterns: [
         { from: "src/img", to: "img" },
         { from: "src/snd", to: "snd" },
+        { from: "src/models", to: "models" },
         { from: "*.html", to: "", context: "src/" },
       ],
     }),

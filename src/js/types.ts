@@ -134,9 +134,6 @@ export interface ContextMenuItem {
     callback: () => void,
 }
 
-export type exact_device = {
-    exact: string
-};
 export type ProfileUUID = string;
 
 export interface SavedProfile {
