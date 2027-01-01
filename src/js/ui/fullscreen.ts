@@ -1,4 +1,13 @@
+import template_fullscreen_popup from '../../templates/fullscreen-popup.html';
+import { hydrate_template, type SingleSlot } from './dom';
+
+let fullscreen_slot: SingleSlot | null = null;
 let active_dismiss: (() => void) | null = null;
+
+export function bind_fullscreen_slot(slot: SingleSlot | null): void {
+    close_fullscreen_media();
+    fullscreen_slot = slot;
+}
 
 export function close_fullscreen_media(): void {
     if (active_dismiss) {
@@ -12,12 +21,13 @@ export function open_fullscreen_media(
     element: HTMLElement,
     on_close?: () => void,
 ): void {
-    const popup = document.getElementById('fullscreen-video-popup-container');
-    if (!popup) {
+    if (!fullscreen_slot) {
         return;
     }
 
     close_fullscreen_media();
+
+    const { root: popup } = hydrate_template(template_fullscreen_popup, {});
 
     if (element instanceof HTMLVideoElement) {
         element.classList.add('fullscreen-video');
@@ -36,15 +46,14 @@ export function open_fullscreen_media(
         window.removeEventListener('keydown', on_key_down);
         on_close?.();
         popup.replaceChildren();
-        popup.style.display = 'none';
         popup.onclick = null;
+        fullscreen_slot?.clear();
     };
 
     active_dismiss = dismiss;
     window.addEventListener('keydown', on_key_down);
 
-    popup.replaceChildren(element);
-    popup.style.display = 'flex';
+    popup.appendChild(element);
     popup.onclick = (e: MouseEvent) => {
         if (e.target === popup || e.target instanceof HTMLImageElement) {
             close_fullscreen_media();
@@ -58,4 +67,6 @@ export function open_fullscreen_media(
             close_fullscreen_media();
         };
     }
+
+    fullscreen_slot.mount(popup);
 }

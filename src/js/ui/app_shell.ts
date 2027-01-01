@@ -3,8 +3,10 @@ import { resolve_theme_variant } from '../app/app_engine';
 import type { AppEngine } from '../app/types';
 import type { ClientEngine } from '../client/types';
 import type { VoiceEngine } from '../voice/types';
+import { mount_add_server_view } from './add_server_view';
 import { mount_client_settings_view } from './client_settings_view';
-import { collect_refs } from './dom';
+import { collect_refs, collect_slots } from './dom';
+import { bind_fullscreen_slot } from './fullscreen';
 
 export interface MountedClientSlot {
     root: HTMLElement;
@@ -28,7 +30,6 @@ export interface AppShell {
 type AppShellRefKey =
     | 'contextmenuouter'
     | 'contextmenu'
-    | 'fullscreen-video-popup-container'
     | 'toggleWebcam'
     | 'toggleMute'
     | 'toggleScreenShare'
@@ -38,14 +39,12 @@ type AppShellRefKey =
     | 'serverpane'
     | 'onemoreserver'
     | 'appWindow'
-    | 'appaddserver'
-    | 'add_server_form'
-    | 'add_server_host'
-    | 'add_server_host_remember_password'
-    | 'add_server_host_connect_on_start'
     | 'popupcustomouter'
     | 'popupserver'
     | 'popupsettings';
+
+type AppShellSlotKey = 'fullscreen' | 'add-server';
+
 
 const SOUND_NAMES = [
     'login',
@@ -59,9 +58,12 @@ const SOUND_NAMES = [
 
 export function mount_app_shell(deps: AppShellDeps): AppShell {
     const refs = collect_refs<AppShellRefKey>(deps.root);
+    const slots = collect_slots<AppShellSlotKey>(deps.root);
     const mounted_clients = new Map<ConnUUID, MountedClientSlot>();
     let sound_cache: Record<string, HTMLAudioElement> = {};
     let loaded_sound_theme = '';
+
+    bind_fullscreen_slot(slots.fullscreen);
 
     const toggle_webcam = refs.toggleWebcam as HTMLImageElement;
     const toggle_mute = refs.toggleMute as HTMLImageElement;
@@ -70,11 +72,10 @@ export function mount_app_shell(deps: AppShellDeps): AppShell {
     const server_pane = refs.serverpane;
     const add_server_tab = refs.onemoreserver;
     const app_window = refs.appWindow;
-    const add_server_pane = refs.appaddserver;
-    const add_server_form = refs.add_server_form as HTMLFormElement;
-    const add_server_host = refs.add_server_host as HTMLInputElement;
-    const add_server_remember = refs.add_server_host_remember_password as HTMLInputElement;
-    const add_server_autoconnect = refs.add_server_host_connect_on_start as HTMLInputElement;
+    const add_server_ui = mount_add_server_view({
+        app: deps.app,
+        slot: slots['add-server'],
+    });
 
     server_pane.style.display = deps.is_electron ? '' : 'none';
 
@@ -185,7 +186,7 @@ export function mount_app_shell(deps: AppShellDeps): AppShell {
             }
         }
 
-        add_server_pane.style.display = active_conn_id === null ? '' : 'none';
+        add_server_ui.set_visible(active_conn_id === null);
         for (const [id, slot] of mounted_clients.entries()) {
             slot.root.style.display = id === active_conn_id ? '' : 'none';
         }
@@ -214,17 +215,6 @@ export function mount_app_shell(deps: AppShellDeps): AppShell {
     add_server_tab.onclick = () => {
         void deps.app.dispatch({ type: 'APP_SET_ACTIVE_CLIENT', profile_id: null });
     };
-    add_server_form.onsubmit = (e: Event) => {
-        e.preventDefault();
-        void deps.app.dispatch({
-            type: 'APP_ADD_CLIENT',
-            raw_hostname: add_server_host.value,
-            remember_password: add_server_remember.checked,
-            autoconnect: add_server_autoconnect.checked,
-            activate: true,
-        });
-    };
-
     window.addEventListener('resize', sync_composer_clearance);
 
     const unsubs = [
@@ -284,6 +274,8 @@ export function mount_app_shell(deps: AppShellDeps): AppShell {
     return {
         dispose: () => {
             window.removeEventListener('resize', sync_composer_clearance);
+            bind_fullscreen_slot(null);
+            add_server_ui.dispose();
             settings_ui.dispose();
             for (const unsub of unsubs) {
                 unsub();

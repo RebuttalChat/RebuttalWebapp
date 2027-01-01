@@ -14,8 +14,7 @@
             <div class='contextmenu' id='contextmenu' style='display:none'>
             </div>
         </div>
-        <div class='fullscreenpopup popup' id='fullscreen-video-popup-container' style='display:none'>
-        </div>
+        <div data-slot='fullscreen'></div>
 
         <div class='settingbutton'>
             <img class='button' id='toggleWebcam' data-src='webcamoff.svg' alt='Toggle Webcam' title='Toggle Webcam' />
@@ -33,23 +32,7 @@
             <div class="serverpane" id="serverpane">
                 <img class="servericon" id="onemoreserver" data-src="plus.svg">
             </div>
-            <div class='window appwindow' id='appWindow'>
-                <div class="add_server_room" id="appaddserver" style='display:none;'>
-                    <form id="add_server_form">
-                        <label for="add_server_host">Server hostname</label>
-                        <input type="text" id="add_server_host" />
-                        <div>
-                            <input type="checkbox" id="add_server_host_remember_password" />
-                            <label for="add_server_host_remember_password">Remember password</label>
-                        </div>
-                        <div>
-                            <input type="checkbox" id="add_server_host_connect_on_start" />
-                            <label for="add_server_host_connect_on_start">Autoconnect on start</label>
-                        </div>
-                        <input type="submit" id="add_server_host_now" value="Add Server" />
-                    </form>
-                </div>
-            </div>
+            <div class='window appwindow' id='appWindow' data-slot='add-server'></div>
         </div>
         <div class='popupscreenshare popup' id='popupscreenshare' style='display:none'></div>
         <div class='popupcustomouter popup' id='popupcustomouter' style='display:none'>

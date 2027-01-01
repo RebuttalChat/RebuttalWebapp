@@ -336,10 +336,13 @@ function mount_full_client(
 ): MountedClientSlot {
 
     const theme = app.get_settings().theme;
-    const { root, refs } = hydrate_template<ClientRefKey>(client_template, {
-        client: client.profile_id,
-        theme,
-    });
+    const { root, refs, collections } = hydrate_template<ClientRefKey, string, 'users'>(
+        client_template,
+        {
+            client: client.profile_id,
+            theme,
+        },
+    );
     host.appendChild(root);
 
     const icon = document.createElement('img');
@@ -555,7 +558,10 @@ function mount_full_client(
         app,
         client,
         voice: app.voice,
-        user_list_container: refs['user-list'],
+        users_collection: collections.users as import('./dom').CollectionSlot<
+            import('rebuttal-protocol/iface/v1/shared.iface').v1_shared_user,
+            import('./dom').HydratedTemplate<'avatar' | 'name'>
+        >,
         add_user_btn: refs['user-add'] as HTMLButtonElement,
         on_open_invite_user: () => {
             open_create_invite_modal(wm, client);
