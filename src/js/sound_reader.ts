@@ -1,4 +1,3 @@
-import { AppSettings } from "./types";
 export interface VoiceAudioPipeline {
     stream: MediaStream;
     is_talking(): boolean;
@@ -57,22 +56,15 @@ export function create_voice_audio_pipeline(
         if (!active) return;
 
         const v2_settings = options?.get_settings?.();
-        const legacy_app = window.rebuttal_app;
-        let legacy_settings: AppSettings | undefined = undefined;
-        if ('get_settings' in legacy_app) {
-            legacy_settings = legacy_app.get_settings();
-        }
+
         const noise_suppress =
             v2_settings?.audio_noise_suppress ??
-            legacy_settings?.get_audio_noise_suppress() ??
             false;
         const detect_talking =
             v2_settings?.detect_talking ??
-            legacy_settings?.get_detect_talking() ??
             false;
         const raw_level =
             v2_settings?.detect_talking_level ??
-            legacy_settings?.get_detect_talking_level() ??
             0.02;
 
         highpass.frequency.value = noise_suppress ? 85 : 10;
@@ -135,13 +127,6 @@ export function create_sound_reader(
         if (options?.on_talking_change) {
             options.on_talking_change(talking);
             return;
-        }
-        if ('get_all_clients' in window.rebuttal_app) {
-            for (const client of window.rebuttal_app?.get_all_clients() ?? []) {
-                if (client.get_current_voice_room() != null) {
-                    client.send.peer_device_state({ talking });
-                }
-            }
         }
     }, 200);
 

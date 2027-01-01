@@ -3,6 +3,7 @@ import type {
     UserUUID,
     v1_shared_message_real,
     v1_shared_message_reference,
+    v1_shared_reacts,
     v1_shared_room,
 } from 'rebuttal-protocol/iface/v1/shared.iface';
 import client_template_react_pill from '../../templates/client-react-pill.html';
@@ -12,7 +13,6 @@ import client_template_seen_more from '../../templates/client-seen-more.html';
 import client_template_text_message from '../../templates/client-text-message.html';
 import type { AppEngine } from '../app/types';
 import type { ClientEngine } from '../client/types';
-import { resolve_asset_url, summarize_top_reacts } from '../client_helpers';
 import { render_message_attachments } from './attachments';
 import { hydrate_template, type HydratedTemplate } from './dom';
 
@@ -66,6 +66,34 @@ export interface MessageRenderer {
     ): HTMLElement;
     clear(): void;
 }
+
+export function resolve_asset_url(hostname: URL, is_electron: boolean, asset_path: string): string {
+    if (!asset_path) return '';
+    if (/^(https?:|data:|blob:)/i.test(asset_path)) return asset_path;
+    const normalized = asset_path.startsWith('/') ? asset_path : `/${asset_path}`;
+    if (is_electron && hostname) {
+        return `https://${hostname.host}${normalized}`;
+    }
+    return normalized;
+}
+
+export function summarize_top_reacts(
+    reacts: v1_shared_reacts,
+    limit = 5,
+): { emoji: string; count: number; users: UserUUID[] }[] {
+    const grouped = new Map<string, UserUUID[]>();
+    for (const [user_id, emoji] of Object.entries(reacts)) {
+        if (!emoji) continue;
+        const users = grouped.get(emoji) ?? [];
+        users.push(user_id);
+        grouped.set(emoji, users);
+    }
+    return [...grouped.entries()]
+        .map(([emoji, users]) => ({ emoji, count: users.length, users }))
+        .sort((a, b) => b.count - a.count)
+        .slice(0, limit);
+}
+
 
 export function create_message_renderer(deps: MessageRendererDeps): MessageRenderer {
     const message_nodes = new Map<string, HydratedTemplate<MessageRefKey>>();

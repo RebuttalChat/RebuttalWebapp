@@ -1,6 +1,6 @@
 import type { PeerUUID, RoomUUID } from '../../../protocol/iface/v1/shared.iface';
+import { ProfileUUID } from '../app/types';
 import type { EventSource } from '../core/emitter';
-import { ProfileUUID } from '../types';
 
 export type MediaContentRole = 'main' | 'slides';
 

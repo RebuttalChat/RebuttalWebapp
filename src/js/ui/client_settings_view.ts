@@ -1,6 +1,5 @@
-import type { AppEngine, AppSettingsSnapshot } from '../app/types';
+import type { AppEngine, AppSettingsSnapshot, Theme } from '../app/types';
 import type { OverlayPosition } from '../overlay-types';
-import type { Theme } from '../types';
 import { collect_refs } from './dom';
 
 export interface ClientSettingsViewDeps {
